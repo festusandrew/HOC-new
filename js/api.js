@@ -93,6 +93,23 @@ export const api = {
     remove: (id) => request(`/products/${id}`, { method: 'DELETE' }),
     reviews: (key) => request(`/products/${encodeURIComponent(key)}/reviews`),
     addReview: (key, data) => request(`/products/${encodeURIComponent(key)}/reviews`, { method: 'POST', body: data }),
+    removeReview: (id) => request(`/reviews/${id}`, { method: 'DELETE' }),
+  },
+
+  collections: {
+    list: () => request('/collections'),
+    get: (slug) => request(`/collections/${encodeURIComponent(slug)}`),
+    create: (data) => request('/collections', { method: 'POST', body: data }),
+    update: (id, data) => request(`/collections/${id}`, { method: 'PATCH', body: data }),
+    remove: (id) => request(`/collections/${id}`, { method: 'DELETE' }),
+  },
+
+  stories: {
+    list: () => request('/stories'),
+    get: (id) => request(`/stories/${encodeURIComponent(id)}`),
+    create: (data) => request('/stories', { method: 'POST', body: data }),
+    update: (id, data) => request(`/stories/${id}`, { method: 'PATCH', body: data }),
+    remove: (id) => request(`/stories/${id}`, { method: 'DELETE' }),
   },
 
   cart: {
@@ -136,14 +153,50 @@ export const api = {
           txRef
         )}`
       ),
+    refundFlutterwave: (orderId, amount) =>
+      request('/payments/flutterwave/refund', {
+        method: 'POST',
+        body: { orderId, ...(amount === undefined ? {} : { amount }) },
+      }),
   },
 
   uploads: {
+    sign: (folder) => request('/uploads/sign', { method: 'POST', body: folder ? { folder } : {} }),
+    signedImage: async (file, folder = 'products') => {
+      const signatureResponse = await request('/uploads/sign', { method: 'POST', body: { folder } });
+      const signature = signatureResponse.data;
+      if (signature?.mode !== 'live') {
+        throw new Error(signature?.message || 'Cloudinary signed uploads are not configured.');
+      }
+
+      const form = new FormData();
+      form.append('api_key', signature.apiKey);
+      form.append('timestamp', String(signature.timestamp));
+      form.append('signature', signature.signature);
+      form.append('folder', signature.folder);
+      form.append('file', file);
+      const response = await fetch(signature.uploadUrl, { method: 'POST', body: form });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(payload.error?.message || `Cloudinary upload failed (${response.status}).`);
+      }
+      return {
+        success: true,
+        data: {
+          url: payload.secure_url,
+          publicId: payload.public_id,
+          width: payload.width,
+          height: payload.height,
+          format: payload.format,
+        },
+      };
+    },
     image: (file) => {
       const form = new FormData();
       form.append('image', file);
       return request('/uploads/image', { method: 'POST', body: form });
     },
+    remove: (publicId) => request(`/uploads/${encodeURIComponent(publicId)}`, { method: 'DELETE' }),
   },
 
   newsletter: {
@@ -161,5 +214,9 @@ export const api = {
 
   admin: {
     dashboard: () => request('/admin/dashboard'),
+    customers: (params = {}) => {
+      const query = new URLSearchParams(params).toString();
+      return request(`/admin/customers${query ? `?${query}` : ''}`);
+    },
   },
 };

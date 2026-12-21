@@ -63,6 +63,10 @@ export const COLLECTIONS = [
   },
 ];
 
+export function replaceCollections(items) {
+  COLLECTIONS.splice(0, COLLECTIONS.length, ...items);
+}
+
 export const COLOR_SWATCHES = {
   'Burnt Orange': '#CC4E18',
   Cobalt: '#1142B8',
@@ -495,6 +499,10 @@ export const stories = [
     featuredKeys: ['terracotta-drape', 'cobalt-suit', 'column'],
   },
 ];
+
+export function replaceStories(items) {
+  stories.splice(0, stories.length, ...items);
+}
 
 export const BRAND_PALETTE = [
   { name: 'Cobalt', hex: '#1142B8', note: 'Electric primary from Lagos skies & tailoring.' },

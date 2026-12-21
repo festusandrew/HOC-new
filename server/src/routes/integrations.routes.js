@@ -332,4 +332,35 @@ router.get(
   })
 );
 
+router.get(
+  '/admin/customers',
+  requireAuth,
+  requireRole('admin'),
+  asyncHandler(async (req, res) => {
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 24));
+    const filter = { role: 'customer' };
+    const query = String(req.query.q || '').trim();
+    if (query) {
+      const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const pattern = new RegExp(escaped, 'i');
+      filter.$or = [{ name: pattern }, { email: pattern }, { phone: pattern }];
+    }
+
+    const [customers, total] = await Promise.all([
+      User.find(filter)
+        .select('name email phone createdAt')
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      User.countDocuments(filter),
+    ]);
+
+    return ok(res, customers, 'OK', 200, {
+      pagination: { page, limit, total, pages: Math.ceil(total / limit) },
+    });
+  })
+);
+
 export default router;

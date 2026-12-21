@@ -67,7 +67,7 @@ export function uploadImageBuffer(buffer, { folder = env.cloudinary.folder, publ
 
 export async function deleteAsset(publicId) {
   if (!env.cloudinary.configured) {
-    return { mode: 'demo', deleted: false };
+    throw serviceUnavailable('Cloudinary credentials are not configured on the server.');
   }
   const result = await cloudinary.uploader.destroy(publicId);
   return { mode: 'live', result: result.result };

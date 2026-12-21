@@ -2,6 +2,8 @@
 
 Responsive storefront with a static demo catalog and an optional Node.js API. The browser keeps the demo experience when the API is unavailable; with a connected API it loads MongoDB products and enables customer accounts, saved carts and wishlists, promo validation, shipping quotes, newsletter subscriptions, order creation, and Flutterwave checkout.
 
+Administrators can sign in through the Account page and open the dashboard at `#admin`. It manages products, orders, promo codes, uploaded product images, contact inquiries, newsletter subscribers, and payment refunds using the protected API. Customer-directory and collection/story editing are not currently provided by the API.
+
 ## Frontend
 
 Requires Node.js 20 or newer.

@@ -168,19 +168,29 @@ export function renderCatalogResultsHtml(filtered) {
        </div>`
     : '';
 
+  const pagination = state.catalogPagination;
+  const pager =
+    pagination && pagination.pages > 1
+      ? `<nav class="hoc-pagination" aria-label="Catalog pages">
+           <button type="button" class="hoc-btn hoc-btn--outline hoc-btn--sm" data-catalog-page="${pagination.page - 1}"${pagination.page <= 1 ? ' disabled' : ''}>Previous</button>
+           <span>Page ${pagination.page} of ${pagination.pages} · ${pagination.total} items</span>
+           <button type="button" class="hoc-btn hoc-btn--outline hoc-btn--sm" data-catalog-page="${pagination.page + 1}"${pagination.page >= pagination.pages ? ' disabled' : ''}>Next</button>
+         </nav>`
+      : '';
+
   if (!filtered.length) {
     return `${chipsHtml}
       <div class="hoc-empty-state">
         <h2>No pieces match your filters</h2>
         <p>Try clearing a color, size, or search term to see more of the collection.</p>
         <button type="button" class="hoc-btn" data-clear-filters>Reset All Filters</button>
-      </div>`;
+      </div>${pager}`;
   }
 
   return `${chipsHtml}
     <div class="hoc-plp-grid">
       ${filtered.map((p) => renderProductCard(p)).join('')}
-    </div>`;
+    </div>${pager}`;
 }
 
 export function renderCatalogPage({ title = 'All Clothing', subtitle = '', breadcrumbLabel = 'Shop' } = {}) {
@@ -189,7 +199,19 @@ export function renderCatalogPage({ title = 'All Clothing', subtitle = '', bread
   const catCounts = countBy((p) => p.category);
   const fitCounts = countBy((p) => p.fit);
   const colCounts = countBy((p) => p.collections);
-  const colorEntries = Object.entries(COLOR_SWATCHES);
+  const apiColors = (state.catalogFacets.colors || []).map((item) => item._id).filter(Boolean);
+  const colorEntries = Object.entries({
+    ...COLOR_SWATCHES,
+    ...Object.fromEntries(apiColors.map((color) => [color, COLOR_SWATCHES[color] || '#d8d8d8'])),
+  });
+  const facetCount = (facet, value, fallback) =>
+    state.catalogFacets[facet]?.find((item) => item._id === value)?.count ?? fallback;
+  const priceFacetKeys = {
+    'under-35': 'under35',
+    '35-55': 'from35to55',
+    '55-80': 'from55to80',
+    'over-80': 'over80',
+  };
 
   const quickPills = [
     { label: 'All Clothing', route: 'shop', active: !f.categories.size && !f.onlyNew && !f.onlyBest && !f.collections.size },
@@ -271,7 +293,7 @@ export function renderCatalogPage({ title = 'All Clothing', subtitle = '', bread
                       }>
                       <span>${esc(cat)}</span>
                     </span>
-                    <span class="hoc-check-count">(${catCounts[cat] || 0})</span>
+                    <span class="hoc-check-count">(${facetCount('categories', cat, catCounts[cat] || 0)})</span>
                   </label>`
               ).join('')}
             </div>
@@ -289,9 +311,7 @@ export function renderCatalogPage({ title = 'All Clothing', subtitle = '', bread
                       }>
                       <span>${esc(range.label)}</span>
                     </span>
-                    <span class="hoc-check-count">(${
-                      products.filter((p) => p.price >= range.min && p.price <= range.max).length
-                    })</span>
+                    <span class="hoc-check-count">(${state.catalogFacets.priceRanges?.[0]?.[priceFacetKeys[range.id]] ?? products.filter((p) => p.price >= range.min && p.price <= range.max).length})</span>
                   </label>`
               ).join('')}
             </div>
@@ -346,7 +366,7 @@ export function renderCatalogPage({ title = 'All Clothing', subtitle = '', bread
                       }>
                       <span>${esc(col.name)}</span>
                     </span>
-                    <span class="hoc-check-count">(${colCounts[col.name] || 0})</span>
+                    <span class="hoc-check-count">(${facetCount('collections', col.name, colCounts[col.name] || 0)})</span>
                   </label>`
               ).join('')}
             </div>
@@ -364,7 +384,7 @@ export function renderCatalogPage({ title = 'All Clothing', subtitle = '', bread
                       }>
                       <span>${esc(fit)}</span>
                     </span>
-                    <span class="hoc-check-count">(${fitCounts[fit] || 0})</span>
+                    <span class="hoc-check-count">(${facetCount('fits', fit, fitCounts[fit] || 0)})</span>
                   </label>`
               ).join('')}
             </div>
@@ -445,6 +465,18 @@ export function renderProductPage(product) {
   const activeImg = product.gallery[state.activeGalleryIndex] || product.gallery[0];
   const stylePairs = (product.styleWith || []).map(getProduct).filter(Boolean);
   const related = products.filter((p) => p.key !== product.key).slice(0, 6);
+  const renderReview = (review) => {
+    const canRemove =
+      state.user &&
+      (state.user.role === 'admin' || (review.user && String(review.user) === String(state.user._id)));
+    return `<article class="hoc-info-card">
+      <strong>${esc(review.authorName)} · ${'★'.repeat(review.rating)}</strong>
+      <h3>${esc(review.title || 'Customer review')}</h3>
+      <p>${esc(review.comment)}</p>
+      <p class="hoc-card-subtitle">${esc(review.fitFeedback)}${review.verifiedPurchase ? ' · Verified purchase' : ''}</p>
+      ${canRemove ? `<button type="button" class="hoc-clear-btn" data-remove-review="${esc(review._id)}" data-product-key="${esc(product.key)}">Delete review</button>` : ''}
+    </article>`;
+  };
 
   return `
     <div class="hoc-page">
@@ -598,7 +630,7 @@ export function renderProductPage(product) {
             state.reviewsByProduct.get(product.key)?.length
               ? state.reviewsByProduct
                   .get(product.key)
-                  .map((review) => `<article class="hoc-info-card"><strong>${esc(review.authorName)} · ${'★'.repeat(review.rating)}</strong><h3>${esc(review.title || 'Customer review')}</h3><p>${esc(review.comment)}</p><p class="hoc-card-subtitle">${esc(review.fitFeedback)}${review.verifiedPurchase ? ' · Verified purchase' : ''}</p></article>`)
+                  .map(renderReview)
                   .join('')
               : '<p>No reviews yet. Be the first to share your experience.</p>'
           }
@@ -960,7 +992,7 @@ export function renderAboutPage() {
     </div>`;
 }
 
-export function renderAccountPage() {
+export function renderAccountPage(accountData = {}) {
   if (state.authMode === 'forgot' || state.authMode === 'reset') {
     const resetting = state.authMode === 'reset';
     return `
@@ -988,16 +1020,108 @@ export function renderAccountPage() {
   }
 
   if (state.apiOnline && state.user) {
+    const addresses = accountData.addresses || [];
+    const orders = accountData.orders || [];
     return `
       <div class="hoc-page">
         ${breadcrumb([{ label: 'Home', route: '' }, { label: 'Account' }])}
         <h1 class="hoc-display-heading" style="font-size:clamp(30px,4vw,48px)">Welcome, ${esc(state.user.name)}</h1>
         <p class="hoc-editorial-copy" style="margin-inline:0">${esc(state.user.email)}</p>
+        <p id="hoc-account-status" role="status" aria-live="polite"></p>
         <div class="hoc-info-cards">
           <div class="hoc-info-card"><h3>Favorites (${state.saved.size})</h3><a class="hoc-btn hoc-btn--outline hoc-btn--sm" href="${href('wishlist')}">Open Wishlist</a></div>
           <div class="hoc-info-card"><h3>Shopping Bag (${bagCount()})</h3><a class="hoc-btn hoc-btn--outline hoc-btn--sm" href="${href('bag')}">Open Bag</a></div>
-          <div class="hoc-info-card"><h3>Account</h3><button type="button" class="hoc-btn hoc-btn--outline hoc-btn--sm" data-logout>Sign Out</button></div>
+          <div class="hoc-info-card">
+            <h3>Account</h3>
+            ${state.user.role === 'admin' ? `<a class="hoc-btn hoc-btn--outline hoc-btn--sm" href="${href('admin')}">Open Admin Dashboard</a>` : ''}
+            <button type="button" class="hoc-btn hoc-btn--outline hoc-btn--sm" data-logout>Sign Out</button>
+          </div>
         </div>
+
+        <section class="hoc-admin-section">
+          <h2 class="hoc-section-title">Personal details</h2>
+          <form id="hoc-profile-form" class="hoc-form-grid hoc-account-form">
+            <label class="hoc-field">Name<input name="name" value="${esc(state.user.name)}" required minlength="2" maxlength="100"></label>
+            <label class="hoc-field">Phone<input name="phone" value="${esc(state.user.phone || '')}" maxlength="30" autocomplete="tel"></label>
+            <label class="hoc-field hoc-field--full">Email<input value="${esc(state.user.email)}" disabled></label>
+            <button type="submit" class="hoc-btn hoc-field--full">Save details</button>
+          </form>
+          <form id="hoc-password-form" class="hoc-form-grid hoc-account-form">
+            <h3 class="hoc-field--full">Change password</h3>
+            <label class="hoc-field hoc-field--full">Current password<input name="currentPassword" type="password" autocomplete="current-password" required></label>
+            <label class="hoc-field hoc-field--full">New password<input name="newPassword" type="password" autocomplete="new-password" minlength="8" required></label>
+            <button type="submit" class="hoc-btn hoc-field--full">Update password</button>
+          </form>
+        </section>
+
+        <section class="hoc-admin-section">
+          <h2 class="hoc-section-title">Saved delivery addresses</h2>
+          ${
+            addresses.length
+              ? `<div class="hoc-info-cards">${addresses
+                  .map(
+                    (address) => `<article class="hoc-info-card">
+                      <h3>${esc(address.label || 'Address')}${address.isDefault ? ' · Default' : ''}</h3>
+                      <p>${esc(address.firstName)} ${esc(address.lastName)}<br>${esc(address.street)}<br>${esc(address.city)}, ${esc(address.state)} ${esc(address.postalCode || '')}<br>${esc(address.phone || '')}</p>
+                      <button type="button" class="hoc-btn hoc-btn--outline hoc-btn--sm" data-edit-address="${esc(address._id)}">Edit</button>
+                      <button type="button" class="hoc-clear-btn" data-delete-address="${esc(address._id)}">Delete</button>
+                    </article>`
+                  )
+                  .join('')}</div>`
+              : '<p>No saved addresses yet.</p>'
+          }
+          <form id="hoc-address-form" class="hoc-form-grid hoc-account-form">
+            <input type="hidden" name="addressId">
+            <h3 class="hoc-field--full" id="hoc-address-form-title">Add an address</h3>
+            <label class="hoc-field">Label<input name="label" value="Home" maxlength="40"></label>
+            <label class="hoc-field">Phone<input name="phone" maxlength="30" autocomplete="tel"></label>
+            <label class="hoc-field">First name<input name="firstName" required maxlength="60"></label>
+            <label class="hoc-field">Last name<input name="lastName" required maxlength="60"></label>
+            <label class="hoc-field hoc-field--full">Street<input name="street" required minlength="3" maxlength="200"></label>
+            <label class="hoc-field">City<input name="city" required minlength="2" maxlength="80"></label>
+            <label class="hoc-field">State<input name="state" required minlength="2" maxlength="80"></label>
+            <label class="hoc-field">Country<input name="country" value="Nigeria" maxlength="80"></label>
+            <label class="hoc-field">Postal code<input name="postalCode" maxlength="20"></label>
+            <label class="hoc-field hoc-field--full"><span><input name="isDefault" type="checkbox"> Make default address</span></label>
+            <div class="hoc-field--full hoc-admin-inline-form">
+              <button type="submit" class="hoc-btn">Save address</button>
+              <button type="button" class="hoc-btn hoc-btn--outline" data-clear-address>Clear</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="hoc-admin-section">
+          <h2 class="hoc-section-title">Your orders</h2>
+          ${
+            orders.length
+              ? `<div class="hoc-table-wrap"><table class="hoc-table">
+                  <thead><tr><th>Order</th><th>Items</th><th>Total</th><th>Payment</th><th>Status</th><th></th></tr></thead>
+                  <tbody>${orders
+                    .map(
+                      (order) => `<tr>
+                        <td>${esc(order.orderNumber)}<br>${esc(order.createdAt ? new Date(order.createdAt).toLocaleDateString('en-NG') : '')}</td>
+                        <td>${(order.items || []).map((item) => `${esc(item.name)} (${esc(item.size)}) × ${esc(item.quantity)}`).join('<br>')}</td>
+                        <td>${money(order.total || 0)}</td>
+                        <td>${esc(order.paymentStatus)}</td>
+                        <td>${esc(order.orderStatus)}${order.trackingNumber ? `<br>Tracking: ${esc(order.trackingNumber)}` : ''}</td>
+                        <td>${order.paymentStatus !== 'paid' && !['shipped', 'delivered', 'cancelled'].includes(order.orderStatus) ? `<button type="button" class="hoc-clear-btn" data-cancel-order="${esc(order._id)}">Cancel order</button>` : ''}</td>
+                      </tr>`
+                    )
+                    .join('')}</tbody>
+                </table></div>`
+              : '<p>You have no signed-in orders yet.</p>'
+          }
+        </section>
+
+        <section class="hoc-admin-section">
+          <h2 class="hoc-section-title">Find a guest order</h2>
+          <form id="hoc-order-lookup-form" class="hoc-admin-inline-form">
+            <label class="hoc-field">Order number<input name="orderNumber" required></label>
+            <label class="hoc-field">Order email<input name="email" type="email" required></label>
+            <button type="submit" class="hoc-btn">Look up order</button>
+          </form>
+          <div id="hoc-order-lookup-result" aria-live="polite"></div>
+        </section>
       </div>`;
   }
 
@@ -1239,4 +1363,387 @@ export function renderPrivacyPage() {
         <p>Use the site’s sign-out controls and clear browser storage on shared devices. Before launch, publish a privacy policy that identifies the data controller, retention periods, user rights, and contact details applicable to your business.</p>
       </div>
     </div>`;
+}
+
+export function renderAdminDashboard(data = null) {
+    if (!data) {
+      return `
+        <div class="hoc-page">
+          <h1 class="hoc-display-heading" style="font-size:clamp(30px,4vw,48px)">Store Administration</h1>
+          <p id="hoc-admin-status" role="status">Loading dashboard data…</p>
+        </div>`;
+    }
+
+    const {
+      dashboard,
+      orders = [],
+      products: adminProducts = [],
+      promos = [],
+      messages = [],
+      subscribers = [],
+      customers = [],
+      customerPagination = null,
+      customerQuery = '',
+      collections = [],
+      stories: adminStories = [],
+    } = data;
+    const metrics = dashboard?.metrics || {};
+    const orderStatuses = ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'];
+    const dateLabel = (value) => (value ? new Date(value).toLocaleDateString('en-NG') : '—');
+
+    return `
+      <div class="hoc-page hoc-admin">
+        <div class="hoc-section-head">
+          <div>
+            <p class="hoc-pdp-eyebrow">House of Colors</p>
+            <h1 class="hoc-display-heading" style="font-size:clamp(30px,4vw,48px)">Store Administration</h1>
+          </div>
+          <button type="button" class="hoc-btn hoc-btn--outline" data-admin-refresh>Refresh data</button>
+        </div>
+        <p id="hoc-admin-status" role="status" aria-live="polite"></p>
+
+        <section class="hoc-admin-metrics" aria-label="Store metrics">
+          ${[
+            ['Paid revenue', money(metrics.paidRevenue || 0)],
+            ['Orders', metrics.totalOrders || 0],
+            ['Pending orders', metrics.pendingOrders || 0],
+            ['Shipped orders', metrics.shippedOrders || 0],
+            ['Active products', metrics.productCount || 0],
+            ['Customers', metrics.userCount || 0],
+            ['Subscribers', metrics.subscriberCount || 0],
+            ['Open inquiries', metrics.openMessages || 0],
+          ]
+            .map(
+              ([label, value]) => `
+                <article class="hoc-info-card">
+                  <p class="hoc-card-subtitle">${esc(label)}</p>
+                  <strong class="hoc-admin-metric-value">${esc(value)}</strong>
+                </article>`
+            )
+            .join('')}
+        </section>
+
+        <section class="hoc-admin-section" id="hoc-admin-orders">
+          <h2 class="hoc-section-title">Orders</h2>
+          <div class="hoc-table-wrap">
+            <table class="hoc-table">
+              <thead><tr><th>Order</th><th>Customer</th><th>Total</th><th>Payment</th><th>Fulfilment</th><th>Update</th></tr></thead>
+              <tbody>
+                ${
+                  orders.length
+                    ? orders
+                        .map(
+                          (order) => `
+                            <tr>
+                              <td><strong>${esc(order.orderNumber)}</strong><br>${esc(dateLabel(order.createdAt))}</td>
+                              <td>${esc(order.customerName)}<br>${esc(order.customerEmail)}</td>
+                              <td>${money(order.total || 0)}</td>
+                              <td>${esc(order.paymentStatus)}</td>
+                              <td>${esc(order.orderStatus)}</td>
+                              <td>
+                                <form data-admin-order-form="${esc(order._id)}" class="hoc-admin-inline-form">
+                                  <select name="orderStatus" aria-label="Order status for ${esc(order.orderNumber)}">
+                                    ${orderStatuses.map((status) => `<option value="${status}"${status === order.orderStatus ? ' selected' : ''}>${status}</option>`).join('')}
+                                  </select>
+                                  <input name="trackingNumber" value="${esc(order.trackingNumber || '')}" placeholder="Tracking number" aria-label="Tracking number">
+                                  <button type="submit" class="hoc-btn hoc-btn--sm">Save</button>
+                                </form>
+                                ${
+                                  order.paymentStatus === 'paid'
+                                    ? `<button type="button" class="hoc-clear-btn" data-admin-refund="${esc(order._id)}">Refund payment</button>`
+                                    : ''
+                                }
+                              </td>
+                            </tr>`
+                        )
+                        .join('')
+                    : '<tr><td colspan="6">No orders yet.</td></tr>'
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="hoc-admin-section" id="hoc-admin-customers">
+          <h2 class="hoc-section-title">Customers (${customerPagination?.total ?? customers.length})</h2>
+          <form id="hoc-admin-customer-search-form" class="hoc-admin-inline-form">
+            <label class="hoc-field">Search customers<input name="q" type="search" value="${esc(customerQuery)}" placeholder="Name, email, or phone"></label>
+            <button type="submit" class="hoc-btn hoc-btn--outline">Search</button>
+          </form>
+          <div class="hoc-table-wrap">
+            <table class="hoc-table">
+              <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Joined</th></tr></thead>
+              <tbody>
+                ${
+                  customers.length
+                    ? customers.map((customer) => `
+                      <tr>
+                        <td>${esc(customer.name)}</td>
+                        <td><a href="mailto:${esc(customer.email)}">${esc(customer.email)}</a></td>
+                        <td>${esc(customer.phone || '—')}</td>
+                        <td>${esc(dateLabel(customer.createdAt))}</td>
+                      </tr>`).join('')
+                    : '<tr><td colspan="4">No customer accounts found.</td></tr>'
+                }
+              </tbody>
+            </table>
+          </div>
+          ${
+            customerPagination && customerPagination.pages > 1
+              ? `<nav class="hoc-pagination" aria-label="Customer pages">
+                  <button type="button" class="hoc-btn hoc-btn--outline hoc-btn--sm" data-admin-customer-page="${customerPagination.page - 1}"${customerPagination.page <= 1 ? ' disabled' : ''}>Previous</button>
+                  <span>Page ${customerPagination.page} of ${customerPagination.pages}</span>
+                  <button type="button" class="hoc-btn hoc-btn--outline hoc-btn--sm" data-admin-customer-page="${customerPagination.page + 1}"${customerPagination.page >= customerPagination.pages ? ' disabled' : ''}>Next</button>
+                </nav>`
+              : ''
+          }
+        </section>
+
+        <section class="hoc-admin-section" id="hoc-admin-products">
+          <h2 class="hoc-section-title">Products</h2>
+          <form id="hoc-admin-product-form" class="hoc-form-grid hoc-admin-form">
+            <input type="hidden" name="editId">
+            <label class="hoc-field">Product key<input name="key" required pattern="[a-z0-9-]+" maxlength="80"></label>
+            <label class="hoc-field">Name<input name="name" required minlength="2" maxlength="120"></label>
+            <label class="hoc-field">Subtitle<input name="subtitle" maxlength="120"></label>
+            <label class="hoc-field">Category<select name="category" required>${CATEGORIES.map((category) => `<option>${esc(category)}</option>`).join('')}</select></label>
+            <label class="hoc-field">Price (NGN)<input name="price" type="number" min="0" step="1" required></label>
+            <label class="hoc-field">Color<input name="color" required minlength="2"></label>
+            <label class="hoc-field">Color hex<input name="colorHex" value="#1142B8" pattern="#[0-9a-fA-F]{3,8}" required></label>
+            <label class="hoc-field">Fit<select name="fit"><option>Relaxed</option><option>Boxy</option><option>Tailored</option><option>Fitted</option></select></label>
+            <label class="hoc-field">Sizes (comma-separated)<input name="sizes" value="XS, S, M, L, XL"></label>
+            <label class="hoc-field">Collections (comma-separated)<input name="collections"></label>
+            <label class="hoc-field">Badge<input name="badge" maxlength="40"></label>
+            <label class="hoc-field">Gallery URLs or asset keys (comma-separated)<input name="gallery"></label>
+            <label class="hoc-field hoc-field--full">Description<textarea name="description" rows="3" required minlength="10" maxlength="2000"></textarea></label>
+            <label class="hoc-field">Fabric<input name="fabric" maxlength="500"></label>
+            <label class="hoc-field">Care instructions<input name="care" maxlength="500"></label>
+            <label class="hoc-field">Origin<input name="origin" maxlength="200" value="Designed &amp; finished in Lagos, Nigeria."></label>
+            <label class="hoc-field">Model note<input name="modelNote" maxlength="400"></label>
+            <div class="hoc-field--full hoc-admin-checkboxes">
+              <label><input name="isNewArrival" type="checkbox"> New arrival</label>
+              <label><input name="isBestSeller" type="checkbox"> Best seller</label>
+              <label><input name="isDemoData" type="checkbox"> Sample data</label>
+              <label><input name="isActive" type="checkbox" checked> Active</label>
+            </div>
+            <div class="hoc-field--full hoc-admin-inline-form">
+              <button type="submit" class="hoc-btn">Save product</button>
+              <button type="button" class="hoc-btn hoc-btn--outline" data-admin-product-clear>Clear form</button>
+            </div>
+          </form>
+          <form id="hoc-admin-upload-form" class="hoc-admin-inline-form">
+            <label class="hoc-field">Upload product image<input type="file" name="image" accept="image/*" required></label>
+            <button type="submit" class="hoc-btn hoc-btn--outline">Upload image</button>
+            <span id="hoc-admin-upload-status" role="status"></span>
+          </form>
+          <form id="hoc-admin-delete-asset-form" class="hoc-admin-inline-form">
+            <label class="hoc-field">Delete Cloudinary public ID<input name="publicId" required placeholder="folder/asset-name"></label>
+            <button type="submit" class="hoc-btn hoc-btn--outline">Delete media asset</button>
+            <span>Remove its URL from products before deleting a referenced image.</span>
+          </form>
+          <div class="hoc-table-wrap">
+            <table class="hoc-table">
+              <thead><tr><th>Product</th><th>Price</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody>
+                ${
+                  adminProducts.length
+                    ? adminProducts
+                        .map(
+                          (product) => `
+                            <tr>
+                              <td>${esc(product.name)}<br><small>${esc(product.key)}</small></td>
+                              <td>${money(product.price || 0)}</td>
+                              <td>${product.isActive ? 'Active' : 'Hidden'}${product.isDemoData ? ' · Sample' : ''}</td>
+                              <td class="hoc-admin-inline-form">
+                                <button type="button" class="hoc-btn hoc-btn--outline hoc-btn--sm" data-admin-edit-product="${esc(product._id)}">Edit</button>
+                                <button type="button" class="hoc-clear-btn" data-admin-delete-product="${esc(product._id)}">Delete</button>
+                              </td>
+                            </tr>`
+                        )
+                        .join('')
+                    : '<tr><td colspan="4">No products found.</td></tr>'
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="hoc-admin-section" id="hoc-admin-collections">
+          <h2 class="hoc-section-title">Collections</h2>
+          <form id="hoc-admin-collection-form" class="hoc-form-grid hoc-admin-form">
+            <input type="hidden" name="editId">
+            <label class="hoc-field">Slug<input name="id" required pattern="[a-z0-9-]+" maxlength="80"></label>
+            <label class="hoc-field">Name<input name="name" required minlength="2" maxlength="120"></label>
+            <label class="hoc-field">Eyebrow<input name="eyebrow" maxlength="120"></label>
+            <label class="hoc-field">Tagline<input name="tagline" maxlength="240"></label>
+            <label class="hoc-field">Image URL<input name="image" maxlength="2000"></label>
+            <label class="hoc-field">Hero image URL<input name="heroImage" maxlength="2000"></label>
+            <label class="hoc-field">Display order<input name="sortOrder" type="number" min="0" step="1" value="0"></label>
+            <label class="hoc-field hoc-field--full">Description<textarea name="description" rows="3" maxlength="2000"></textarea></label>
+            <div class="hoc-field--full hoc-admin-checkboxes"><label><input name="isActive" type="checkbox" checked> Active</label></div>
+            <div class="hoc-field--full hoc-admin-inline-form">
+              <button type="submit" class="hoc-btn">Save collection</button>
+              <button type="button" class="hoc-btn hoc-btn--outline" data-admin-collection-clear>Clear form</button>
+            </div>
+          </form>
+          <div class="hoc-table-wrap">
+            <table class="hoc-table">
+              <thead><tr><th>Collection</th><th>Status</th><th>Order</th><th>Actions</th></tr></thead>
+              <tbody>
+                ${
+                  collections.length
+                    ? collections.map((collection) => `
+                      <tr>
+                        <td>${esc(collection.name)}<br><small>${esc(collection.id)}</small></td>
+                        <td>${collection.isActive ? 'Active' : 'Hidden'}</td>
+                        <td>${esc(collection.sortOrder || 0)}</td>
+                        <td class="hoc-admin-inline-form">
+                          <button type="button" class="hoc-btn hoc-btn--outline hoc-btn--sm" data-admin-edit-collection="${esc(collection._id)}">Edit</button>
+                          <button type="button" class="hoc-clear-btn" data-admin-delete-collection="${esc(collection._id)}">Delete</button>
+                        </td>
+                      </tr>`).join('')
+                    : '<tr><td colspan="4">No collections found.</td></tr>'
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="hoc-admin-section" id="hoc-admin-stories">
+          <h2 class="hoc-section-title">Stories</h2>
+          <form id="hoc-admin-story-form" class="hoc-form-grid hoc-admin-form">
+            <input type="hidden" name="editId">
+            <label class="hoc-field">Index<input name="index" type="number" min="0" step="1" required></label>
+            <label class="hoc-field">Slug<input name="slug" required pattern="[a-z0-9-]+" maxlength="120"></label>
+            <label class="hoc-field">Key<input name="key" required maxlength="120"></label>
+            <label class="hoc-field">Title<input name="title" required minlength="2" maxlength="160"></label>
+            <label class="hoc-field">Eyebrow<input name="eyebrow" maxlength="120"></label>
+            <label class="hoc-field">Read time<input name="readTime" maxlength="40"></label>
+            <label class="hoc-field hoc-field--full">Excerpt<textarea name="excerpt" rows="2" required maxlength="500"></textarea></label>
+            <label class="hoc-field hoc-field--full">Paragraphs (one per line)<textarea name="paragraphs" rows="5"></textarea></label>
+            <label class="hoc-field hoc-field--full">Featured product keys (comma-separated)<input name="featuredKeys"></label>
+            <div class="hoc-field--full hoc-admin-checkboxes"><label><input name="isPublished" type="checkbox" checked> Published</label></div>
+            <div class="hoc-field--full hoc-admin-inline-form">
+              <button type="submit" class="hoc-btn">Save story</button>
+              <button type="button" class="hoc-btn hoc-btn--outline" data-admin-story-clear>Clear form</button>
+            </div>
+          </form>
+          <div class="hoc-table-wrap">
+            <table class="hoc-table">
+              <thead><tr><th>Story</th><th>Status</th><th>Index</th><th>Actions</th></tr></thead>
+              <tbody>
+                ${
+                  adminStories.length
+                    ? adminStories.map((story) => `
+                      <tr>
+                        <td>${esc(story.title)}<br><small>${esc(story.slug)}</small></td>
+                        <td>${story.isPublished ? 'Published' : 'Draft'}</td>
+                        <td>${esc(story.index)}</td>
+                        <td class="hoc-admin-inline-form">
+                          <button type="button" class="hoc-btn hoc-btn--outline hoc-btn--sm" data-admin-edit-story="${esc(story._id)}">Edit</button>
+                          <button type="button" class="hoc-clear-btn" data-admin-delete-story="${esc(story._id)}">Delete</button>
+                        </td>
+                      </tr>`).join('')
+                    : '<tr><td colspan="4">No stories found.</td></tr>'
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="hoc-admin-section" id="hoc-admin-promos">
+          <h2 class="hoc-section-title">Promo codes</h2>
+          <form id="hoc-admin-promo-form" class="hoc-admin-inline-form">
+            <label class="hoc-field">Code<input name="code" required minlength="2" maxlength="32"></label>
+            <label class="hoc-field">Description<input name="description" maxlength="200"></label>
+            <label class="hoc-field">Type<select name="type"><option value="percent">Percent</option><option value="fixed">Fixed amount</option></select></label>
+            <label class="hoc-field">Value<input name="value" type="number" min="0" step="any" required></label>
+            <label class="hoc-field">Minimum subtotal<input name="minSubtotal" type="number" min="0" value="0"></label>
+            <button type="submit" class="hoc-btn">Create promo</button>
+          </form>
+          <div class="hoc-table-wrap">
+            <table class="hoc-table">
+              <thead><tr><th>Code</th><th>Offer</th><th>Usage</th><th>Status</th><th></th></tr></thead>
+              <tbody>
+                ${
+                  promos.length
+                    ? promos
+                        .map(
+                          (promo) => `
+                            <tr>
+                              <td><strong>${esc(promo.code)}</strong><br>${esc(promo.description || '')}</td>
+                              <td>${promo.type === 'percent' ? `${esc(promo.value)}%` : money(promo.value)}</td>
+                              <td>${esc(promo.usedCount || 0)} / ${promo.usageLimit ? esc(promo.usageLimit) : 'unlimited'}</td>
+                              <td>${promo.isActive ? 'Active' : 'Inactive'}</td>
+                              <td><button type="button" class="hoc-clear-btn" data-admin-delete-promo="${esc(promo._id)}">Delete</button></td>
+                            </tr>`
+                        )
+                        .join('')
+                    : '<tr><td colspan="5">No promo codes found.</td></tr>'
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="hoc-admin-section" id="hoc-admin-messages">
+          <h2 class="hoc-section-title">Contact inquiries</h2>
+          <div class="hoc-table-wrap">
+            <table class="hoc-table">
+              <thead><tr><th>Received</th><th>From</th><th>Message</th><th>Manage</th></tr></thead>
+              <tbody>
+                ${
+                  messages.length
+                    ? messages
+                        .map(
+                          (message) => `
+                            <tr>
+                              <td>${esc(dateLabel(message.createdAt))}<br>${esc(message.subject)}</td>
+                              <td>${esc(message.name)}<br>${esc(message.email)}${message.orderNumber ? `<br>Order ${esc(message.orderNumber)}` : ''}</td>
+                              <td>${esc(message.message)}</td>
+                              <td>
+                                <form data-admin-message-form="${esc(message._id)}" class="hoc-admin-inline-form">
+                                  <select name="status" aria-label="Inquiry status">
+                                    ${['open', 'in_progress', 'resolved'].map((status) => `<option value="${status}"${status === message.status ? ' selected' : ''}>${status.replace('_', ' ')}</option>`).join('')}
+                                  </select>
+                                  <input name="adminNote" value="${esc(message.adminNote || '')}" placeholder="Internal note" aria-label="Internal note">
+                                  <button type="submit" class="hoc-btn hoc-btn--sm">Save</button>
+                                </form>
+                              </td>
+                            </tr>`
+                        )
+                        .join('')
+                    : '<tr><td colspan="4">No contact inquiries.</td></tr>'
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="hoc-admin-section">
+          <h2 class="hoc-section-title">Newsletter subscribers (${subscribers.length})</h2>
+          <div class="hoc-table-wrap">
+            <table class="hoc-table">
+              <thead><tr><th>Email</th><th>Preferences</th><th>Status</th><th>Subscribed</th></tr></thead>
+              <tbody>
+                ${
+                  subscribers.length
+                    ? subscribers
+                        .map(
+                          (subscriber) => `
+                            <tr>
+                              <td>${esc(subscriber.email)}</td>
+                              <td>${esc((subscriber.preferences || []).join(', '))}</td>
+                              <td>${esc(subscriber.status)}</td>
+                              <td>${esc(dateLabel(subscriber.createdAt))}</td>
+                            </tr>`
+                        )
+                        .join('')
+                    : '<tr><td colspan="4">No subscribers found.</td></tr>'
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>`;
 }

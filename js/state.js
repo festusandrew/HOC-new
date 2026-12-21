@@ -55,6 +55,9 @@ export const state = {
     onlyNew: false,
     onlyBest: false,
   },
+  catalogPage: 1,
+  catalogPagination: null,
+  catalogFacets: {},
   showFilters: true,
   sizeUnit: 'cm',
   selectedSize: '',
@@ -157,6 +160,8 @@ export function showToast(message, actionLabel = '', actionHref = '') {
 }
 
 export function resetFilters() {
+  state.catalogPage = 1;
+  state.catalogPagination = null;
   state.filters.query = '';
   state.filters.categories.clear();
   state.filters.colors.clear();

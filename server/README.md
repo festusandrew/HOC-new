@@ -67,7 +67,7 @@ Production startup validates MongoDB, distinct strong JWT secrets, live Flutterw
 - `DELETE /api/users/me/addresses/:id` — Remove address
 
 ### Catalog & Editorial (`/api`)
-- `GET /api/products` — Query params: `q`, `category`, `color`, `size`, `fit`, `collection`, `minPrice`, `maxPrice`, `isNew`, `isBestSeller`, `sort`, `page`, `limit` (returns `pagination` + live `facets`)
+- `GET /api/products` — Query params: `q`, `category`, `color`, `size`, `fit`, `collection`, `minPrice`, `maxPrice`, `priceRanges`, `isNew`, `isBestSeller`, `sort`, `page`, `limit` (returns `pagination` + live `facets`)
 - `GET /api/products/:keyOrId` — Product detail + related items
 - `POST /api/products` *(admin)* — Create product
 - `PATCH /api/products/:id` *(admin)* — Update product
@@ -75,8 +75,10 @@ Production startup validates MongoDB, distinct strong JWT secrets, live Flutterw
 - `GET /api/products/:key/reviews` — List product reviews
 - `POST /api/products/:key/reviews` — Submit review (auto-marks verified purchase when signed in)
 - `DELETE /api/reviews/:id` *(owner/admin)* — Delete review
-- `GET /api/collections` / `GET /api/collections/:slug`
-- `GET /api/stories` / `GET /api/stories/:id`
+- `GET /api/collections` / `GET /api/collections/:slug` — Public reads return active collections; admins can read inactive collections too
+- `POST /api/collections`, `PATCH /api/collections/:id`, `DELETE /api/collections/:id` *(admin)*
+- `GET /api/stories` / `GET /api/stories/:id` — Public reads return published stories; admins can list drafts
+- `POST /api/stories`, `PATCH /api/stories/:id`, `DELETE /api/stories/:id` *(admin)*
 
 ### Cart, Wishlist, Promos, Shipping & Orders (`/api`)
 - `GET / PUT / DELETE /api/cart` *(auth)* — Sync shopping bag to MongoDB
@@ -108,6 +110,18 @@ Production startup validates MongoDB, distinct strong JWT secrets, live Flutterw
 - `POST /api/contact` — Saves inquiry & emails admin via Brevo
 - `GET /api/contact` *(admin)*, `PATCH /api/contact/:id` *(admin)*
 - `GET /api/admin/dashboard` *(admin)* — Revenue, order counts, customer count, subscribers, open inquiries, recent orders
+- `GET /api/admin/customers` *(admin)* — Paginated customer directory with optional `q` search
+
+The storefront admin dashboard is available at `#admin` after signing in with an admin account. It consumes dashboard, order, customer, product, collection, story, promo, upload, inquiry, subscriber, and refund endpoints. Customer data is limited to name, email, phone, and join date in the admin directory. Collection deletion also removes the deleted collection name from product assignments.
+
+The storefront includes account profile, password, address, order history, guest order lookup, eligible unpaid-order cancellation, and review deletion workflows. Catalog search, filters, sorting, live facets, and pagination use the API; product detail pages fetch the API detail route. Admins can create, edit, publish, and delete collections and stories, upload product images through Cloudinary signed uploads, and delete media assets by Cloudinary public ID. Remove an image URL from products before deleting its asset.
+
+### Frontend connection notes
+
+- The storefront loads products, collections, and published stories from the API when the database is connected; static catalog content remains the fallback when the API is unavailable.
+- Flutterwave checkout initializes payment on the server and verifies the returned transaction server-side. Configure live `FLW_SECRET_KEY`, `FLW_SECRET_HASH`, `FLW_CALLBACK_URL`, and a reachable public webhook URL before production. A live provider transaction cannot be tested without configured Flutterwave credentials.
+- The payment webhook is called by Flutterwave, not by the browser. Configure its URL as `https://<api-host>/api/payments/flutterwave/webhook` in the Flutterwave dashboard.
+- Shipping rates are estimates from the local calculator, not a connected courier service. Live carrier rates, labels, and tracking still require a chosen provider and credentials.
 
 ## Suggested additional services
 

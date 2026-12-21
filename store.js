@@ -5,12 +5,15 @@ import {
   getStory,
   img,
   products,
+  replaceCollections,
   replaceProducts,
+  replaceStories,
   stories,
 } from './js/data.js';
 import { api, getApiToken, setApiToken } from './js/api.js';
 import {
   getFilteredProducts,
+  renderAdminDashboard,
   renderAboutPage,
   renderAccountPage,
   renderBagPage,
@@ -68,7 +71,13 @@ const ROUTE_TITLES = {
   'size-guide': 'Size Guide | House of Colors',
   terms: 'Terms | House of Colors',
   privacy: 'Privacy Notice | House of Colors',
+  admin: 'Store Administration | House of Colors',
 };
+
+let adminDashboardData = null;
+let accountData = { addresses: [], orders: [] };
+let adminCustomerPage = 1;
+let adminCustomerQuery = '';
 
 function populateHomeDynamicSections() {
   const newArrivalsSlider = document.querySelector('#hoc-home-new-arrivals');
@@ -129,10 +138,49 @@ function setActiveNav(routeKey) {
   });
 }
 
-function updateCatalogResultsOnly() {
+let catalogRequestId = 0;
+let catalogSearchTimer;
+
+async function updateCatalogResultsOnly({ preservePage = false } = {}) {
   const results = document.querySelector('#hoc-plp-results');
   const countEl = document.querySelector('#hoc-plp-count');
   if (!results) return;
+  if (!preservePage) {
+    state.catalogPage = 1;
+    state.catalogPagination = null;
+  }
+  const requestId = ++catalogRequestId;
+  if (state.apiOnline) {
+    const f = state.filters;
+    const params = {
+      q: f.query.trim(),
+      category: [...f.categories].join(','),
+      color: [...f.colors].join(','),
+      size: [...f.sizes].join(','),
+      fit: [...f.fits].join(','),
+      collection: [...f.collections].join(','),
+      priceRanges: [...f.priceRanges].join(','),
+      isNew: f.onlyNew ? 'true' : '',
+      isBestSeller: f.onlyBest ? 'true' : '',
+      sort: f.sort,
+      page: state.catalogPage,
+      limit: 24,
+    };
+    try {
+      const response = await api.products.list(params);
+      if (requestId !== catalogRequestId || !document.querySelector('#hoc-plp-results')) return;
+      state.catalogPagination = response.pagination || null;
+      state.catalogFacets = response.facets || {};
+      results.innerHTML = renderCatalogResultsHtml(response.data || []);
+      if (countEl) countEl.textContent = `(${response.pagination?.total ?? response.data?.length ?? 0})`;
+      syncFilterInputs();
+      return;
+    } catch (error) {
+      if (requestId !== catalogRequestId) return;
+      showToast(error.message || 'Catalog filters could not be loaded.');
+    }
+  }
+  state.catalogPagination = null;
   const filtered = getFilteredProducts();
   results.innerHTML = renderCatalogResultsHtml(filtered);
   if (countEl) countEl.textContent = `(${filtered.length})`;
@@ -294,6 +342,17 @@ function renderRoute(rawHash, { scrollTop = true } = {}) {
     html = renderAboutPage();
   } else if (page === 'account') {
     html = renderAccountPage();
+  } else if (page === 'admin') {
+    if (state.apiOnline && state.user?.role === 'admin') {
+      html = renderAdminDashboard(adminDashboardData);
+    } else {
+      html = `
+        <div class="hoc-page hoc-empty-state">
+          <h1>Administrator access required</h1>
+          <p>Sign in with an administrator account to manage the store.</p>
+          <a class="hoc-btn" href="${href('account')}">Go to sign in</a>
+        </div>`;
+    }
   } else if (page === 'reset-password') {
     state.authMode = 'reset';
     state.resetToken = arg;
@@ -327,7 +386,14 @@ function renderRoute(rawHash, { scrollTop = true } = {}) {
   setActiveNav(activeNavKey);
   renderTurnstileWidgets();
   if (page === 'checkout') void loadShippingOptions();
-  if (page === 'product' && state.apiOnline && !state.demoCatalog) void loadProductReviews(arg);
+  if (page === 'collection' && state.apiOnline) void loadCollectionDetail(arg);
+  if (page === 'story' && state.apiOnline) void loadStoryDetail(arg);
+  if (['shop', 'search', 'new-arrivals', 'best-sellers', 'collection'].includes(page) && state.apiOnline) {
+    void updateCatalogResultsOnly({ preservePage: true });
+  }
+  if (page === 'product' && state.apiOnline) void loadProductDetail(arg);
+  if (page === 'account' && state.apiOnline && state.user) void loadAccountData();
+  if (page === 'admin' && state.apiOnline && state.user?.role === 'admin') void loadAdminDashboard();
 
   // Sync top search input when navigating to search
   const navSearch = document.querySelector('#gn-search-input');
@@ -514,15 +580,182 @@ async function loadProductReviews(productKey) {
     if (!container || !container.isConnected) return;
     container.innerHTML = result.data?.length
       ? result.data
-          .map(
-            (review) => `<article class="hoc-info-card"><strong>${esc(review.authorName)} · ${'★'.repeat(review.rating)}</strong><h3>${esc(review.title || 'Customer review')}</h3><p>${esc(review.comment)}</p><p class="hoc-card-subtitle">${esc(review.fitFeedback)}${review.verifiedPurchase ? ' · Verified purchase' : ''}</p></article>`
-          )
+          .map((review) => renderReviewItem(review, productKey))
           .join('')
       : '<p>No reviews yet. Be the first to share your experience.</p>';
   } catch (error) {
     console.error('[API] Product reviews could not be loaded:', error);
     const container = document.querySelector('#hoc-product-reviews');
     if (container) container.textContent = 'Reviews are temporarily unavailable.';
+  }
+}
+
+async function loadProductDetail(productKey) {
+  try {
+    const result = await api.products.get(productKey);
+    if (decodeURI(location.hash.slice(1)) !== `product=${productKey}` || !pageView.isConnected) return;
+    const product = result.data?.product;
+    if (!product) throw new Error('The product details were not returned by the catalog API.');
+    pageView.innerHTML = renderProductPage(product);
+    document.title = `${product.name} | House of Colors`;
+    await loadProductReviews(productKey);
+  } catch (error) {
+    if (decodeURI(location.hash.slice(1)) === `product=${productKey}`) {
+      showToast(error.message || 'Product details could not be loaded.');
+    }
+  }
+}
+
+async function loadCollectionDetail(slug) {
+  try {
+    const result = await api.collections.get(slug);
+    if (decodeURI(location.hash.slice(1)) !== `collection=${slug}`) return;
+    const collection = result.data?.collection;
+    if (!collection) throw new Error('The collection details were not returned by the catalog API.');
+    state.filters.collections = new Set([collection.name]);
+    const heading = document.querySelector('.hoc-plp-title');
+    if (heading) heading.firstChild.textContent = collection.name;
+    const subtitle = document.querySelector('.hoc-plp-header .hoc-card-subtitle');
+    if (subtitle && collection.tagline) subtitle.textContent = collection.tagline;
+    document.title = `${collection.name} | House of Colors`;
+    await updateCatalogResultsOnly({ preservePage: true });
+  } catch (error) {
+    if (decodeURI(location.hash.slice(1)) === `collection=${slug}`) {
+      showToast(error.message || 'Collection details could not be loaded.');
+    }
+  }
+}
+
+async function loadStoryDetail(index) {
+  try {
+    const result = await api.stories.get(index);
+    if (decodeURI(location.hash.slice(1)) !== `story=${index}`) return;
+    if (!result.data) throw new Error('The story details were not returned by the editorial API.');
+    pageView.innerHTML = renderStoryPage(result.data);
+    document.title = `${result.data.title} | House of Colors`;
+  } catch (error) {
+    if (decodeURI(location.hash.slice(1)) === `story=${index}`) {
+      showToast(error.message || 'Story details could not be loaded.');
+    }
+  }
+}
+
+function renderReviewItem(review, productKey) {
+  const canRemove =
+    state.user &&
+    (state.user.role === 'admin' || (review.user && String(review.user) === String(state.user._id)));
+  return `<article class="hoc-info-card">
+    <strong>${esc(review.authorName)} · ${'★'.repeat(review.rating)}</strong>
+    <h3>${esc(review.title || 'Customer review')}</h3>
+    <p>${esc(review.comment)}</p>
+    <p class="hoc-card-subtitle">${esc(review.fitFeedback)}${review.verifiedPurchase ? ' · Verified purchase' : ''}</p>
+    ${canRemove ? `<button type="button" class="hoc-clear-btn" data-remove-review="${esc(review._id)}" data-product-key="${esc(productKey)}">Delete review</button>` : ''}
+  </article>`;
+}
+
+async function loadAccountData() {
+  try {
+    const [addresses, orders] = await Promise.all([api.users.addresses(), api.orders.list()]);
+    accountData = { addresses: addresses.data?.addresses || [], orders: orders.data || [] };
+    if (decodeURI(location.hash.slice(1)) === 'account' && state.user) {
+      pageView.innerHTML = renderAccountPage(accountData);
+    }
+  } catch (error) {
+    const status = document.querySelector('#hoc-account-status');
+    if (status) status.textContent = `Account details could not be loaded: ${error.message || 'Please try again.'}`;
+  }
+}
+
+async function reloadAccountData(message = '') {
+  try {
+    const [addresses, orders, currentUser] = await Promise.all([
+      api.users.addresses(),
+      api.orders.list(),
+      api.auth.me(),
+    ]);
+    accountData = { addresses: addresses.data?.addresses || [], orders: orders.data || [] };
+    setAuthUser(currentUser.data?.user || state.user);
+    pageView.innerHTML = renderAccountPage(accountData);
+    const status = document.querySelector('#hoc-account-status');
+    if (status && message) status.textContent = message;
+  } catch (error) {
+    const status = document.querySelector('#hoc-account-status');
+    if (status) status.textContent = error.message || 'Account data could not be refreshed.';
+  }
+}
+
+async function loadAdminDashboard() {
+  const status = document.querySelector('#hoc-admin-status');
+  if (!status || !state.apiOnline || state.user?.role !== 'admin') return;
+
+  try {
+    const [dashboard, orders, productsResponse, promos, messages, subscribers, customers, collections, stories] = await Promise.all([
+      api.admin.dashboard(),
+      api.orders.list(),
+      api.products.list({ limit: 100, includeInactive: true }),
+      api.promos.list(),
+      api.contact.list(),
+      api.newsletter.subscribers(),
+      api.admin.customers({ page: adminCustomerPage, limit: 24, q: adminCustomerQuery }),
+      api.collections.list(),
+      api.stories.list(),
+    ]);
+
+    adminDashboardData = {
+      dashboard: dashboard.data,
+      orders: orders.data || [],
+      products: productsResponse.data || [],
+      promos: promos.data || [],
+      messages: messages.data || [],
+      subscribers: subscribers.data || [],
+      customers: customers.data || [],
+      customerPagination: customers.pagination || null,
+      customerQuery: adminCustomerQuery,
+      collections: collections.data || [],
+      stories: stories.data || [],
+    };
+
+    if (decodeURI(location.hash.slice(1)) === 'admin') {
+      pageView.innerHTML = renderAdminDashboard(adminDashboardData);
+    }
+  } catch (error) {
+    status.textContent = `Dashboard data could not be loaded: ${error.message || 'Please try again.'}`;
+  }
+}
+
+async function loadAdminCustomers(page, query = adminCustomerQuery) {
+  try {
+    const response = await api.admin.customers({ page, limit: 24, q: query });
+    adminCustomerPage = response.pagination?.page || page;
+    adminCustomerQuery = query;
+    adminDashboardData = {
+      ...adminDashboardData,
+      customers: response.data || [],
+      customerPagination: response.pagination || null,
+      customerQuery: adminCustomerQuery,
+    };
+    if (decodeURI(location.hash.slice(1)) === 'admin') {
+      pageView.innerHTML = renderAdminDashboard(adminDashboardData);
+    }
+  } catch (error) {
+    const status = document.querySelector('#hoc-admin-status');
+    if (status) status.textContent = `Customer directory could not be loaded: ${error.message || 'Please try again.'}`;
+  }
+}
+
+async function reloadAdminDashboard() {
+  adminDashboardData = null;
+  pageView.innerHTML = renderAdminDashboard();
+  await loadAdminDashboard();
+}
+
+async function performAdminAction(action, successMessage) {
+  try {
+    await action();
+    showToast(successMessage);
+    await reloadAdminDashboard();
+  } catch (error) {
+    showToast(error.message || 'The administrator action failed.');
   }
 }
 
@@ -546,6 +779,19 @@ async function hydrateApiStore() {
           .filter(Boolean)
       );
     } else state.demoCatalog = true;
+
+    try {
+      const collectionsResponse = await api.collections.list();
+      if (collectionsResponse.data?.length) replaceCollections(collectionsResponse.data);
+    } catch (error) {
+      console.warn('[API] Collections could not be loaded:', error.message);
+    }
+    try {
+      const storiesResponse = await api.stories.list();
+      if (storiesResponse.data?.length) replaceStories(storiesResponse.data);
+    } catch (error) {
+      console.warn('[API] Stories could not be loaded:', error.message);
+    }
 
     if (state.promoCode) {
       try {
@@ -642,6 +888,210 @@ async function handlePaymentCallback() {
 document.addEventListener('click', (event) => {
   const el = event.target.closest('a, button');
   if (!el) return;
+
+  if (el.dataset.catalogPage) {
+    state.catalogPage = Number(el.dataset.catalogPage);
+    void updateCatalogResultsOnly({ preservePage: true });
+    return;
+  }
+  if (el.dataset.adminCustomerPage) {
+    void loadAdminCustomers(Number(el.dataset.adminCustomerPage));
+    return;
+  }
+
+  if (el.hasAttribute('data-admin-refresh')) {
+    event.preventDefault();
+    void reloadAdminDashboard();
+    return;
+  }
+  if (el.hasAttribute('data-admin-collection-clear')) {
+    const form = document.querySelector('#hoc-admin-collection-form');
+    form?.reset();
+    const idInput = form?.elements.namedItem('id');
+    if (idInput) idInput.readOnly = false;
+    return;
+  }
+  if (el.hasAttribute('data-admin-story-clear')) {
+    document.querySelector('#hoc-admin-story-form')?.reset();
+    return;
+  }
+  if (el.dataset.adminEditCollection) {
+    const collection = adminDashboardData?.collections.find((item) => item._id === el.dataset.adminEditCollection);
+    const form = document.querySelector('#hoc-admin-collection-form');
+    if (!collection || !form) return;
+    for (const [name, value] of Object.entries(collection)) {
+      const input = form.elements.namedItem(name);
+      if (input && input.type !== 'checkbox') input.value = value ?? '';
+    }
+    form.elements.namedItem('editId').value = collection._id;
+    form.elements.namedItem('isActive').checked = Boolean(collection.isActive);
+    form.elements.namedItem('id').readOnly = true;
+    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+  if (el.dataset.adminEditStory) {
+    const story = adminDashboardData?.stories.find((item) => item._id === el.dataset.adminEditStory);
+    const form = document.querySelector('#hoc-admin-story-form');
+    if (!story || !form) return;
+    const values = {
+      editId: story._id,
+      index: story.index,
+      slug: story.slug,
+      key: story.key,
+      title: story.title,
+      eyebrow: story.eyebrow,
+      readTime: story.readTime,
+      excerpt: story.excerpt,
+      paragraphs: (story.paragraphs || []).join('\n'),
+      featuredKeys: (story.featuredKeys || []).join(', '),
+    };
+    for (const [name, value] of Object.entries(values)) {
+      const input = form.elements.namedItem(name);
+      if (input) input.value = value ?? '';
+    }
+    form.elements.namedItem('isPublished').checked = Boolean(story.isPublished);
+    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+  if (el.dataset.adminDeleteCollection) {
+    if (window.confirm('Delete this collection and remove its name from product assignments?')) {
+      void performAdminAction(() => api.collections.remove(el.dataset.adminDeleteCollection), 'Collection deleted.');
+    }
+    return;
+  }
+  if (el.dataset.adminDeleteStory) {
+    if (window.confirm('Delete this story? This action cannot be undone.')) {
+      void performAdminAction(() => api.stories.remove(el.dataset.adminDeleteStory), 'Story deleted.');
+    }
+    return;
+  }
+  if (el.hasAttribute('data-admin-product-clear')) {
+    document.querySelector('#hoc-admin-product-form')?.reset();
+    return;
+  }
+  if (el.dataset.adminEditProduct) {
+    const product = adminDashboardData?.products.find((item) => item._id === el.dataset.adminEditProduct);
+    const form = document.querySelector('#hoc-admin-product-form');
+    if (!product || !form) return;
+    const values = {
+      editId: product._id,
+      key: product.key,
+      name: product.name,
+      subtitle: product.subtitle,
+      category: product.category,
+      price: product.price,
+      color: product.color,
+      colorHex: product.colorHex,
+      fit: product.fit,
+      sizes: (product.sizes || []).join(', '),
+      collections: (product.collections || []).join(', '),
+      badge: product.badge,
+      gallery: (product.gallery || []).join(', '),
+      description: product.description,
+      fabric: product.fabric,
+      care: product.care,
+      origin: product.origin,
+      modelNote: product.modelNote,
+    };
+    for (const [name, value] of Object.entries(values)) {
+      const input = form.elements.namedItem(name);
+      if (input) input.value = value ?? '';
+    }
+    form.elements.namedItem('isNewArrival').checked = Boolean(product.isNewArrival);
+    form.elements.namedItem('isBestSeller').checked = Boolean(product.isBestSeller);
+    form.elements.namedItem('isDemoData').checked = Boolean(product.isDemoData);
+    form.elements.namedItem('isActive').checked = Boolean(product.isActive);
+    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+  if (el.dataset.adminDeleteProduct) {
+    if (window.confirm('Delete this product? Orders already placed will keep their saved item details.')) {
+      void performAdminAction(
+        () => api.products.remove(el.dataset.adminDeleteProduct),
+        'Product deleted.'
+      );
+    }
+    return;
+  }
+  if (el.dataset.adminDeletePromo) {
+    if (window.confirm('Delete this promo code?')) {
+      void performAdminAction(() => api.promos.remove(el.dataset.adminDeletePromo), 'Promo code deleted.');
+    }
+    return;
+  }
+  if (el.dataset.adminRefund) {
+    if (window.confirm('Request a Flutterwave refund for this paid order?')) {
+      void performAdminAction(
+        () => api.payments.refundFlutterwave(el.dataset.adminRefund),
+        'Refund request completed.'
+      );
+    }
+    return;
+  }
+  if (el.dataset.removeReview) {
+    if (window.confirm('Delete this review? This action cannot be undone.')) {
+      void (async () => {
+        try {
+          await api.products.removeReview(el.dataset.removeReview);
+          await loadProductReviews(el.dataset.productKey);
+          showToast('Review deleted.');
+        } catch (error) {
+          showToast(error.message || 'The review could not be deleted.');
+        }
+      })();
+    }
+    return;
+  }
+  if (el.dataset.cancelOrder) {
+    if (window.confirm('Cancel this unpaid order?')) {
+      void (async () => {
+        try {
+          await api.orders.cancel(el.dataset.cancelOrder);
+          showToast('Order cancelled.');
+          await reloadAccountData();
+        } catch (error) {
+          const status = document.querySelector('#hoc-account-status');
+          if (status) status.textContent = error.message || 'The order could not be cancelled.';
+        }
+      })();
+    }
+    return;
+  }
+  if (el.dataset.editAddress) {
+    const address = accountData.addresses.find((item) => item._id === el.dataset.editAddress);
+    const form = document.querySelector('#hoc-address-form');
+    if (!address || !form) return;
+    for (const key of ['label', 'firstName', 'lastName', 'phone', 'street', 'city', 'state', 'country', 'postalCode']) {
+      const input = form.elements.namedItem(key);
+      if (input) input.value = address[key] || '';
+    }
+    form.elements.namedItem('addressId').value = address._id;
+    form.elements.namedItem('isDefault').checked = Boolean(address.isDefault);
+    document.querySelector('#hoc-address-form-title').textContent = 'Edit address';
+    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
+  if (el.dataset.deleteAddress) {
+    if (window.confirm('Delete this saved address?')) {
+      void (async () => {
+        try {
+          await api.users.deleteAddress(el.dataset.deleteAddress);
+          showToast('Address deleted.');
+          await reloadAccountData();
+        } catch (error) {
+          const status = document.querySelector('#hoc-account-status');
+          if (status) status.textContent = error.message || 'The address could not be deleted.';
+        }
+      })();
+    }
+    return;
+  }
+  if (el.hasAttribute('data-clear-address')) {
+    document.querySelector('#hoc-address-form')?.reset();
+    const title = document.querySelector('#hoc-address-form-title');
+    if (title) title.textContent = 'Add an address';
+    return;
+  }
 
   if (el.hasAttribute('data-toggle-auth')) {
     state.authMode = state.authMode === 'login' ? 'register' : 'login';
@@ -893,13 +1343,262 @@ document.addEventListener('change', (event) => {
 document.addEventListener('input', (event) => {
   if (event.target.id === 'hoc-plp-query') {
     state.filters.query = event.target.value;
-    updateCatalogResultsOnly();
+    clearTimeout(catalogSearchTimer);
+    catalogSearchTimer = setTimeout(() => void updateCatalogResultsOnly(), 250);
   }
 });
 
 // Forms: Global search, Drawer search, Quick-Add, Promo, Newsletter, Checkout
 document.addEventListener('submit', async (event) => {
   const form = event.target;
+  if (form.id === 'hoc-admin-customer-search-form') {
+    event.preventDefault();
+    const query = String(new FormData(form).get('q') || '').trim();
+    await loadAdminCustomers(1, query);
+    return;
+  }
+
+  if (form.id === 'hoc-profile-form') {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(form));
+    try {
+      await api.users.updateProfile({
+        name: String(values.name).trim(),
+        phone: String(values.phone || '').trim(),
+      });
+      await reloadAccountData('Personal details saved.');
+    } catch (error) {
+      const status = document.querySelector('#hoc-account-status');
+      if (status) status.textContent = error.message || 'Personal details could not be saved.';
+    }
+    return;
+  }
+
+  if (form.id === 'hoc-password-form') {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(form));
+    const status = document.querySelector('#hoc-account-status');
+    try {
+      await api.users.updatePassword({
+        currentPassword: String(values.currentPassword),
+        newPassword: String(values.newPassword),
+      });
+      form.reset();
+      if (status) status.textContent = 'Password updated.';
+    } catch (error) {
+      if (status) status.textContent = error.message || 'Password could not be updated.';
+    }
+    return;
+  }
+
+  if (form.id === 'hoc-address-form') {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(form));
+    const payload = {
+      label: String(values.label || 'Home').trim(),
+      firstName: String(values.firstName).trim(),
+      lastName: String(values.lastName).trim(),
+      phone: String(values.phone || '').trim(),
+      street: String(values.street).trim(),
+      city: String(values.city).trim(),
+      state: String(values.state).trim(),
+      country: String(values.country || 'Nigeria').trim(),
+      postalCode: String(values.postalCode || '').trim(),
+      isDefault: form.elements.namedItem('isDefault').checked,
+    };
+    const addressId = String(values.addressId || '');
+    try {
+      if (addressId) await api.users.updateAddress(addressId, payload);
+      else await api.users.addAddress(payload);
+      await reloadAccountData(addressId ? 'Address updated.' : 'Address saved.');
+    } catch (error) {
+      const status = document.querySelector('#hoc-account-status');
+      if (status) status.textContent = error.message || 'Address could not be saved.';
+    }
+    return;
+  }
+
+  if (form.id === 'hoc-order-lookup-form') {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(form));
+    const result = document.querySelector('#hoc-order-lookup-result');
+    if (!result) return;
+    result.textContent = 'Looking up order…';
+    try {
+      const response = await api.orders.get(
+        String(values.orderNumber).trim(),
+        String(values.email).trim()
+      );
+      const order = response.data;
+      const summary = document.createElement('p');
+      summary.textContent = `Order ${order.orderNumber}: ${order.orderStatus} · Payment ${order.paymentStatus} · ${money(order.total)} · ${order.items.length} item(s)`;
+      result.replaceChildren(summary);
+    } catch (error) {
+      result.textContent = error.message || 'Order lookup failed.';
+    }
+    return;
+  }
+
+  if (form.id === 'hoc-admin-product-form') {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(form));
+    const payload = {
+      key: String(values.key).trim().toLowerCase(),
+      name: String(values.name).trim(),
+      subtitle: String(values.subtitle || '').trim(),
+      category: String(values.category),
+      price: Number(values.price),
+      color: String(values.color).trim(),
+      colorHex: String(values.colorHex).trim(),
+      fit: String(values.fit),
+      sizes: String(values.sizes).split(',').map((value) => value.trim()).filter(Boolean),
+      collections: String(values.collections || '').split(',').map((value) => value.trim()).filter(Boolean),
+      badge: String(values.badge || '').trim(),
+      gallery: String(values.gallery || '').split(',').map((value) => value.trim()).filter(Boolean),
+      description: String(values.description).trim(),
+      fabric: String(values.fabric || '').trim(),
+      care: String(values.care || '').trim(),
+      origin: String(values.origin || '').trim(),
+      modelNote: String(values.modelNote || '').trim(),
+      isNewArrival: form.elements.namedItem('isNewArrival').checked,
+      isBestSeller: form.elements.namedItem('isBestSeller').checked,
+      isDemoData: form.elements.namedItem('isDemoData').checked,
+      isActive: form.elements.namedItem('isActive').checked,
+    };
+    const editId = String(values.editId || '');
+    await performAdminAction(
+      () => (editId ? api.products.update(editId, payload) : api.products.create(payload)),
+      editId ? 'Product updated.' : 'Product created.'
+    );
+    return;
+  }
+
+  if (form.id === 'hoc-admin-upload-form') {
+    event.preventDefault();
+    const file = new FormData(form).get('image');
+    const status = document.querySelector('#hoc-admin-upload-status');
+    if (!(file instanceof File) || !file.size || !file.type.startsWith('image/')) {
+      if (status) status.textContent = 'Choose a valid image file to upload.';
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      if (status) status.textContent = 'Images must be 8 MB or smaller.';
+      return;
+    }
+    if (status) status.textContent = 'Uploading…';
+    try {
+      const result = await api.uploads.signedImage(file);
+      const gallery = document.querySelector('#hoc-admin-product-form [name="gallery"]');
+      const publicId = document.querySelector('#hoc-admin-delete-asset-form [name="publicId"]');
+      if (gallery && result.data?.url) {
+        gallery.value = [gallery.value, result.data.url].filter(Boolean).join(', ');
+      }
+      if (publicId && result.data?.publicId) publicId.value = result.data.publicId;
+      if (status) status.textContent = result.data?.url ? `Uploaded: ${result.data.url}` : 'Upload completed without an image URL.';
+      form.reset();
+    } catch (error) {
+      if (status) status.textContent = error.message || 'Image upload failed.';
+    }
+    return;
+  }
+
+  if (form.id === 'hoc-admin-delete-asset-form') {
+    event.preventDefault();
+    const publicId = String(new FormData(form).get('publicId') || '').trim();
+    if (!publicId || !window.confirm(`Permanently delete Cloudinary asset "${publicId}"?`)) return;
+    await performAdminAction(() => api.uploads.remove(publicId), 'Media asset deleted.');
+    return;
+  }
+
+  if (form.id === 'hoc-admin-collection-form') {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(form));
+    const payload = {
+      id: String(values.id).trim().toLowerCase(),
+      name: String(values.name).trim(),
+      eyebrow: String(values.eyebrow || '').trim(),
+      tagline: String(values.tagline || '').trim(),
+      description: String(values.description || '').trim(),
+      image: String(values.image || '').trim(),
+      heroImage: String(values.heroImage || '').trim(),
+      sortOrder: Number(values.sortOrder || 0),
+      isActive: form.elements.namedItem('isActive').checked,
+    };
+    const editId = String(values.editId || '');
+    const updatePayload = { ...payload };
+    delete updatePayload.id;
+    await performAdminAction(
+      () => (editId ? api.collections.update(editId, updatePayload) : api.collections.create(payload)),
+      editId ? 'Collection updated.' : 'Collection created.'
+    );
+    return;
+  }
+
+  if (form.id === 'hoc-admin-story-form') {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(form));
+    const payload = {
+      index: Number(values.index),
+      slug: String(values.slug).trim().toLowerCase(),
+      key: String(values.key).trim(),
+      title: String(values.title).trim(),
+      eyebrow: String(values.eyebrow || '').trim(),
+      readTime: String(values.readTime || '').trim(),
+      excerpt: String(values.excerpt).trim(),
+      paragraphs: String(values.paragraphs || '').split(/\r?\n/).map((text) => text.trim()).filter(Boolean),
+      featuredKeys: String(values.featuredKeys || '').split(',').map((text) => text.trim()).filter(Boolean),
+      isPublished: form.elements.namedItem('isPublished').checked,
+    };
+    const editId = String(values.editId || '');
+    await performAdminAction(
+      () => (editId ? api.stories.update(editId, payload) : api.stories.create(payload)),
+      editId ? 'Story updated.' : 'Story created.'
+    );
+    return;
+  }
+
+  if (form.id === 'hoc-admin-promo-form') {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(form));
+    const payload = {
+      code: String(values.code).trim().toUpperCase(),
+      description: String(values.description || '').trim(),
+      type: String(values.type),
+      value: Number(values.value),
+      minSubtotal: Number(values.minSubtotal || 0),
+    };
+    await performAdminAction(() => api.promos.create(payload), 'Promo code created.');
+    return;
+  }
+
+  if (form.dataset.adminOrderForm) {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(form));
+    await performAdminAction(
+      () =>
+        api.orders.updateStatus(form.dataset.adminOrderForm, {
+          orderStatus: String(values.orderStatus),
+          trackingNumber: String(values.trackingNumber || '').trim(),
+        }),
+      'Order updated.'
+    );
+    return;
+  }
+
+  if (form.dataset.adminMessageForm) {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(form));
+    await performAdminAction(
+      () =>
+        api.contact.update(form.dataset.adminMessageForm, {
+          status: String(values.status),
+          adminNote: String(values.adminNote || '').trim(),
+        }),
+      'Inquiry updated.'
+    );
+    return;
+  }
+
   if (form.id === 'hoc-search' || form.id === 'hoc-drawer-search-form') {
     event.preventDefault();
     const q = form.querySelector('input[type="search"]')?.value.trim() || '';

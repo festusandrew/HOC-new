@@ -338,6 +338,9 @@ router.post(
     if (['shipped', 'delivered'].includes(order.orderStatus)) {
       throw badRequest('Shipped or delivered orders cannot be cancelled online.');
     }
+    if (req.user.role !== 'admin' && order.paymentStatus === 'paid') {
+      throw badRequest('Paid orders must be cancelled by customer support.');
+    }
     order.orderStatus = 'cancelled';
     await order.save();
     return ok(res, order, 'Order cancelled.');
