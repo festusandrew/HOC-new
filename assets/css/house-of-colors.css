@@ -51,6 +51,12 @@ html, body {
   background: var(--hoc-surface);
 }
 
+.topbar-grid > .user-menu-wrapper {
+  grid-column: 1 / -1;
+  justify-self: end;
+  width: auto;
+}
+
 .pre-l-header-container,
 header.nav-css-gpek3 {
   background: var(--hoc-surface);
