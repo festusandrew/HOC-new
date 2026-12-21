@@ -1,0 +1,8 @@
+
+
+.css-ykur { font: var(--podium-cds-typography-body2); color: var(--podium-cds-color-text-secondary); }
+
+@media (-ms-high-contrast:none), (-ms-high-contrast:active) {
+  .css-ykur { text-align: left; }
+  [dir="rtl"] .css-ykur { text-align: right; }
+}

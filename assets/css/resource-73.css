@@ -1,0 +1,72 @@
+
+
+.css-h3i9n0 .modal-backdrop-container { padding: 0px; }
+
+.css-h3i9n0 .modal-backdrop-container::before, .css-h3i9n0 .modal-backdrop-container::after { content: ""; display: block; position: absolute; left: 0px; width: 100%; height: 36px; z-index: 0; }
+
+.css-h3i9n0 .modal-backdrop-container::before { content: ""; top: 0px; background: linear-gradient(rgb(255, 255, 255) 0%, rgb(255, 255, 255) 0%, rgba(255, 255, 255, 0) 100%); }
+
+.css-h3i9n0 .modal-backdrop-container::after { content: ""; bottom: 36px; background: linear-gradient(to top, rgb(255, 255, 255) 0%, rgb(255, 255, 255) 0%, rgba(255, 255, 255, 0) 100%); }
+
+.css-h3i9n0 .modal-main { margin: 0px; padding: 48px 48px 36px; }
+
+@media only screen and (max-width: 960px) {
+  .css-h3i9n0 .modal-main { padding: 36px 24px 24px; max-height: initial; }
+}
+
+.css-h3i9n0 .modal-content { padding-bottom: 12px; }
+
+.css-h3i9n0 .modal-header-container { display: none; }
+
+.css-oq7u12 .close-btn-container { position: sticky; top: var(--podium-cds-size-spacing-xs); right: 1px; z-index: var(--podium-cds-elevation-100); float: right; }
+
+@media (max-width: 960px) {
+  .css-oq7u12 .close-btn-container { top: 0px; }
+}
+
+[dir="rtl"] .css-oq7u12 .close-btn-container { float: left; }
+
+@media (pointer: coarse) {
+  .css-oq7u12 .close-btn-container { position: absolute; top: 52px; right: 64px; }
+  @media (max-width: 960px) {
+  .css-oq7u12 .close-btn-container { top: 44px; right: 28px; margin: 0px; }
+}
+  [dir="rtl"] .css-oq7u12 .close-btn-container { position: relative; right: 0px; top: 0px; }
+}
+
+@media not all and (min-resolution: 0.001dpcm) {
+  .css-oq7u12 .close-btn-container { float: none; }
+  @media (pointer: fine) {
+  .css-oq7u12 .close-btn-container { right: var(--podium-cds-size-spacing-s); top: var(--podium-cds-size-spacing-s); }
+  .css-oq7u12 .close-btn-container button { position: absolute; right: var(--podium-cds-size-spacing-s); top: 0px; }
+}
+}
+
+.css-oq7u12 .close-btn-container.fullscreen-btn { top: 38px; padding-right: 20px; }
+
+@media (max-width: 960px) {
+  .css-oq7u12 .close-btn-container.fullscreen-btn { padding-right: 20px; }
+}
+
+@media (pointer: coarse) {
+  .css-oq7u12 .close-btn-container.fullscreen-btn { padding-right: 0px; }
+  [dir="rtl"] .css-oq7u12 .close-btn-container.fullscreen-btn { float: left; position: relative; right: 0px; }
+}
+
+[dir="rtl"] .css-oq7u12 .close-btn-container.fullscreen-btn { padding-right: 0px; padding-left: 20px; }
+
+@media (max-width: 960px) {
+  [dir="rtl"] .css-oq7u12 .close-btn-container.fullscreen-btn { padding-left: 24px; }
+}
+
+.mac-safari-15 [dir="rtl"] .css-oq7u12 .close-btn-container.fullscreen-btn { left: 48px; right: 0px; }
+
+@media (max-width: 960px) {
+  .mac-safari-15 [dir="rtl"] .css-oq7u12 .close-btn-container.fullscreen-btn { left: 24px; right: 0px; }
+}
+
+.mac-safari-15 .css-oq7u12 .close-btn-container.fullscreen-btn { top: 0px; }
+
+.mac-safari-15 .css-oq7u12 .close-btn-container.fullscreen-btn button { right: 20px; }
+
+.css-oq7u12 .modal-header-container { display: inline-block; width: 80%; }

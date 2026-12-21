@@ -1,0 +1,60 @@
+
+
+.css-vwffdb { font: var(--podium-cds-typography-body1-strong); text-align: center; text-decoration: none; box-sizing: border-box; display: inline-flex; -webkit-box-pack: center; justify-content: center; -webkit-box-align: center; align-items: center; cursor: pointer; padding: var(--podium-cds-button-padding-top-s) var(--podium-cds-button-padding-sides-s) var(--podium-cds-button-padding-bottom-s); min-height: var(--podium-cds-button-height-s); position: relative; overflow: hidden; transform: translate3d(0px, 0px, 0px); background: var(--podium-cds-button-color-bg-primary-on-dark); color: var(--podium-cds-color-text-primary-on-light); border-width: medium; border-style: none; border-color: currentcolor; border-image: none; border-radius: var(--podium-cds-button-border-radius); outline: none; }
+
+.css-vwffdb .btn-icon-wrapper { width: 20px; height: var(--podium-cds-size-icon-m); margin-inline-end: 8px; margin-inline-start: var(--podium-cds-size-spacing-xs); }
+
+.css-vwffdb .btn-icon-wrapper svg { width: var(--podium-cds-size-icon-m); }
+
+.css-vwffdb > .ripple { display: block; position: absolute; width: var(--podium-cds-button-height-s); height: var(--podium-cds-button-height-s); border-radius: var(--podium-cds-button-border-radius); top: 50%; left: 50%; background-color: rgba(255, 255, 255, 0.7); background-size: 100% auto; transform: translate3d(-50%, -50%, 0px) scale(10); transform-origin: center center; opacity: 0; transition: transform 0.8s, opacity 1s; margin: 0px; }
+
+.css-vwffdb:active > .ripple { transform: translate3d(-50%, -50%, 0px) scale(0); opacity: 0.5; transition: all; }
+
+.css-vwffdb::before { content: ""; position: absolute; inset: 0px; border-radius: var(--podium-cds-button-border-radius); }
+
+.css-vwffdb:active:not(:disabled) { background: var(--podium-cds-button-color-bg-primary-hover-on-dark); }
+
+@media (hover: hover) {
+  .css-vwffdb:hover:not(:disabled) { background: var(--podium-cds-button-color-bg-primary-hover-on-dark); }
+}
+
+.css-vwffdb:focus-visible { box-shadow: 0 0 0 2px var(--podium-cds-color-focus-ring); }
+
+.css-vwffdb.focus-visible { box-shadow: 0 0 0 2px var(--podium-cds-color-focus-ring); }
+
+.css-vwffdb:disabled { background: var(--podium-cds-button-color-bg-primary-disabled-on-dark); color: var(--podium-cds-color-text-disabled-inverse); cursor: default; }
+
+.css-vwffdb.nds-button--icon-only { width: unset; min-height: unset; padding: 6px; }
+
+@media (min-width: 600px) {
+  .css-vwffdb.nds-button--icon-only { padding: 6px; }
+  .css-vwffdb.nds-button--icon-only svg { height: auto; width: auto; }
+}
+
+.css-vwffdb.nds-button--icon-only.btn-primary-dark.disabled, .css-vwffdb.nds-button--icon-only.btn-secondary-dark.disabled { background-color: var(--podium-cds-icon-button-color-bg-disabled); color: var(--podium-cds-color-text-disabled); }
+
+.css-vwffdb.nds-button--icon-only.btn-primary-dark.disabled::before, .css-vwffdb.nds-button--icon-only.btn-secondary-dark.disabled::before { border-color: var(--podium-cds-icon-button-color-bg-disabled); }
+
+.css-vwffdb.nds-button--icon-only.btn-primary-light.disabled { background-color: var(--podium-cds-icon-button-color-bg-disabled-on-dark); }
+
+.css-vwffdb.nds-button--icon-only.btn-secondary-dark { background-color: var(--podium-cds-icon-button-color-bg-secondary); }
+
+.css-vwffdb.nds-button--icon-only.btn-secondary-dark::before { border-color: var(--podium-cds-icon-button-color-bg-secondary); }
+
+.css-vwffdb.nds-button--icon-only.btn-secondary-dark:hover:not(:disabled) { background-color: var(--podium-cds-icon-button-color-bg-secondary-hover); border-color: var(--podium-cds-icon-button-color-bg-secondary-hover); }
+
+.css-vwffdb.nds-button--icon-only.btn-secondary-dark:hover:not(:disabled)::before { border-color: var(--podium-cds-icon-button-color-bg-secondary-hover); }
+
+.css-vwffdb.nds-button--icon-only.btn-secondary-light { background-color: var(--podium-cds-icon-button-color-bg-secondary-on-dark); }
+
+.css-vwffdb.nds-button--icon-only.btn-secondary-light::before { border-color: var(--podium-cds-icon-button-color-bg-secondary-on-dark); }
+
+.css-vwffdb.nds-button--icon-only.btn-secondary-light:hover:not(:disabled) { background-color: var( --podium-cds-icon-button-color-bg-secondary-hover-on-dark ); }
+
+.css-vwffdb.nds-button--icon-only.btn-secondary-light:hover:not(:disabled)::before { border-color: var(--podium-cds-icon-button-color-bg-secondary-hover-on-dark); }
+
+.css-vwffdb.nds-button--icon-only.btn-secondary-light.disabled { background-color: var(--podium-cds-icon-button-color-bg-disabled-on-dark); color: var(--podium-cds-color-text-disabled-inverse); }
+
+.css-vwffdb.nds-button--icon-only.btn-secondary-light.disabled::before { border-color: var(--podium-cds-icon-button-color-bg-disabled-on-dark); }
+
+.css-vwffdb.inline-flx-btn { display: inline-flex; }

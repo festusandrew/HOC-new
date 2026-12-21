@@ -1,0 +1,12 @@
+
+
+.css-11vo6ll { font: var(--podium-cds-typography-320-to-1919-title4); }
+
+@media (min-width: 1920px) {
+  .css-11vo6ll { font: var(--podium-cds-typography-1920-plus-title4); }
+}
+
+@media (-ms-high-contrast:none), (-ms-high-contrast:active) {
+  .css-11vo6ll { text-align: left; }
+  [dir="rtl"] .css-11vo6ll { text-align: right; }
+}

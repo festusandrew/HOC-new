@@ -1,0 +1,7 @@
+
+
+.css-1ogu91f { margin: 0px auto; display: grid; grid-template-columns: repeat(12, minmax(0px, 1fr)); -webkit-box-align: center; align-items: center; padding: 0px 24px; max-width: 1920px; }
+
+@media (min-width: 960px) {
+  .css-1ogu91f { padding: 0px 48px; max-width: 1920px; }
+}

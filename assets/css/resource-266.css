@@ -1,0 +1,8 @@
+
+
+.css-72ek4j { font: var(--podium-cds-typography-body2-strong); }
+
+@media (-ms-high-contrast:none), (-ms-high-contrast:active) {
+  .css-72ek4j { text-align: left; }
+  [dir="rtl"] .css-72ek4j { text-align: right; }
+}

@@ -1,0 +1,5 @@
+
+
+.nds-no-scroll { overflow: hidden; }
+
+.nds-override-urlbar { position: fixed; overflow-y: scroll; height: 100vh; }

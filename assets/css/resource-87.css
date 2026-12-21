@@ -1,0 +1,7 @@
+
+
+#root { overflow: clip; }
+
+.nav-scrollable:not(.nav-menu-open) { overflow: auto !important; position: static !important; }
+
+.nav-menu-open { overflow: hidden; position: fixed; inset: 0px; }

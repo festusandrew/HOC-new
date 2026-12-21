@@ -1,0 +1,8 @@
+
+
+.css-r7mm6 { font: var(--podium-cds-typography-body3-strong); color: var(--podium-cds-color-text-secondary); }
+
+@media (-ms-high-contrast:none), (-ms-high-contrast:active) {
+  .css-r7mm6 { text-align: left; }
+  [dir="rtl"] .css-r7mm6 { text-align: right; }
+}

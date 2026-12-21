@@ -1,0 +1,45 @@
+
+
+.mfe-nike-ai-search { position: fixed; display: flex; flex-direction: column; z-index: 1000; --podium-cds-color-focus-ring: #111111; --podium-cds-color-box-focus-ring: #111111; color: rgb(17, 17, 17) !important; }
+
+.mfe-nike-ai-search :focus-visible { outline: 2px solid var(--podium-cds-color-focus-ring); outline-offset: 2px; }
+
+.mfe-nike-ai-search .nds-btn:focus-visible, .mfe-nike-ai-search .nds-btn.focus-visible { box-shadow: none; }
+
+.mfe-nike-ai-search:focus-visible { outline: 2px solid var(--podium-cds-color-focus-ring); outline-offset: -2px; }
+
+.mfe-nike-ai-search .ai-summary-scrollable:focus-visible { outline-offset: -2px; }
+
+.mfe-nike-ai-search .favorite-button:focus-visible { box-shadow: rgb(255, 255, 255) 0px 0px 0px 6px; }
+
+.mfe-nike-ai-search .ai-summary-inverse-surface { --podium-cds-color-focus-ring: #ffffff; --podium-cds-color-box-focus-ring: #ffffff; }
+
+.mfe-nike-ai-search.fully-hidden { display: none; }
+
+@media (min-width: 959px) and (max-width: 960px) {
+  .mfe-nike-ai-search { display: none; }
+}
+
+@media (min-width: 961px) {
+  .mfe-nike-ai-search { top: 120px; right: 24px; width: 393px; height: min(650px, -124px + 100vh); border-radius: 31px; overflow-y: auto; background: rgb(229, 255, 143); text-align: left; }
+  .mfe-nike-ai-search.expanded { transform: translateX(0px); box-shadow: rgba(0, 0, 0, 0.24) -6px 0px 24px 0px; transition: transform 0.3s ease-in-out; }
+  .mfe-nike-ai-search.collapsed { transform: translateX(calc(100% + 24px)); transition: transform 0.3s ease-in-out; }
+}
+
+@media (max-width: 959px) {
+  .mfe-nike-ai-search { left: 0px; right: 0px; bottom: 0px; width: 100%; border-radius: 24px 24px 0px 0px; overflow: hidden; transition: transform 0.3s ease-in-out, height 0.3s ease-in-out, min-height 0.3s ease-in-out, padding 0.3s ease-in-out, opacity 0.2s ease-in-out; box-shadow: none; text-align: left; max-height: 80vh; }
+  .mfe-nike-ai-search.expanded { height: 80vh; min-height: 80vh; transform: translateY(0px); padding-top: 0px; opacity: 1; background: radial-gradient(260% 110% at 130% 45%, rgb(231, 255, 145) 0%, rgb(231, 255, 145) 18%, rgb(255, 255, 243) 45%, rgb(240, 249, 206) 55%, rgb(232, 253, 165) 65%, rgb(230, 254, 142) 75%, rgb(230, 254, 142) 100%); }
+  .mfe-nike-ai-search.collapsed { height: 0px; transform: translateY(100%); padding-top: 0px; overflow: hidden; opacity: 0; background: none; }
+}
+
+.mfe-nike-ai-search .ai-summary-skip-link { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+
+.mfe-nike-ai-search .ai-summary-skip-link:focus, .mfe-nike-ai-search .ai-summary-skip-link:focus-visible { position: static; left: auto; width: auto; height: auto; overflow: visible; display: block; margin: 8px 24px; padding: 8px 16px; border-radius: 20px; background: rgb(17, 17, 17); color: rgb(255, 255, 255); font-family: "Helvetica Now Text", Helvetica, Arial, sans-serif; font-size: 14px; text-decoration: none; outline: 2px solid var(--podium-cds-color-box-focus-ring, #111111); outline-offset: 2px; }
+
+.mfe-nike-ai-search .ai-summary-history-toast { position: sticky; top: 0px; }
+
+@media (max-width: 959px) and (max-height: 480px) {
+  .mfe-nike-ai-search { max-height: 100dvh; }
+  .mfe-nike-ai-search.expanded { top: 0px; height: 100dvh; min-height: 100dvh; max-height: 100dvh; border-radius: 0px; }
+  .mfe-nike-ai-search .ai-summary-history-toast { position: static; }
+}

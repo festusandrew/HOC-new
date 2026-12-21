@@ -1,0 +1,8 @@
+
+
+.css-p82l4q { font: var(--podium-cds-typography-body3); color: var(--podium-cds-color-text-secondary); }
+
+@media (-ms-high-contrast:none), (-ms-high-contrast:active) {
+  .css-p82l4q { text-align: left; }
+  [dir="rtl"] .css-p82l4q { text-align: right; }
+}

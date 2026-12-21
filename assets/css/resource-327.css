@@ -1,0 +1,7 @@
+
+
+.css-1kcd44j { grid-column: span 5; }
+
+@media (min-width: 960px) {
+  .css-1kcd44j { grid-column: span 2; }
+}

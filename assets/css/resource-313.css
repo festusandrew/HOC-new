@@ -1,0 +1,57 @@
+
+
+.css-44utmb { box-shadow: inset 0 -1px 0 0 var(--podium-cds-grey-300,var(--podium-cds-color-grey-200)); color: var(--podium-cds-color-text-primary); --animation-duration: var(--podium-cds-transition-duration-normal); }
+
+@-webkit-keyframes open { 
+  0% { grid-template-rows: 0fr; opacity: 0; }
+  100% { grid-template-rows: 1fr; opacity: 1; padding-bottom: 30px; }
+}
+
+@keyframes open { 
+  0% { grid-template-rows: 0fr; opacity: 0; }
+  100% { grid-template-rows: 1fr; opacity: 1; padding-bottom: 30px; }
+}
+
+@-webkit-keyframes close { 
+  0% { grid-template-rows: 1fr; opacity: 1; }
+  100% { grid-template-rows: 0fr; opacity: 0; padding-bottom: 0px; }
+}
+
+@keyframes close { 
+  0% { grid-template-rows: 1fr; opacity: 1; }
+  100% { grid-template-rows: 0fr; opacity: 0; padding-bottom: 0px; }
+}
+
+.css-44utmb.is-open:not(.closing) .content-wrapper { padding-bottom: 30px; }
+
+.css-44utmb.is-animated > summary .nds-summary-control { transition: transform var(--podium-cds-transition-duration-normal) cubic-bezier(0.86,0,0.07,1); }
+
+.css-44utmb.is-animated.is-open:not(.closing, .untouched) .content-wrapper { animation: open var(--animation-duration); }
+
+.css-44utmb.is-animated.closing.is-open .content-wrapper { animation: close var(--animation-duration); }
+
+.css-44utmb.is-open > summary .nds-summary-control { transform: rotate(-180deg); }
+
+.css-44utmb .content-wrapper { display: grid; }
+
+.css-44utmb .children-wrapper { overflow: hidden; }
+
+.css-44utmb summary { font: var(--podium-cds-typography-320-to-1919-title4); list-style: none; cursor: pointer; position: relative; background: none; padding: 30px 0px; }
+
+.css-44utmb summary::before { content: none; padding-right: 0px; font-size: inherit; cursor: inherit; }
+
+.css-44utmb summary .nds-summary-wrapper { width: 100%; display: flex; -webkit-box-pack: justify; justify-content: space-between; -webkit-box-align: start; align-items: start; }
+
+.css-44utmb summary .nds-summary-icons { display: flex; -webkit-box-align: center; align-items: center; flex-shrink: 0; }
+
+.css-44utmb summary .nds-summary-control { width: 24px; height: 24px; margin-left: var(--podium-cds-size-spacing-m); }
+
+.css-44utmb summary:focus:not(.focus-visible):not(:focus-visible) { outline: none; }
+
+.css-44utmb summary::-webkit-details-marker { display: none; }
+
+@media (min-width: 1920px) {
+  .css-44utmb summary { font: var(--podium-cds-typography-1920-plus-title4); }
+}
+
+.css-44utmb .children-wrapper > .nds-details { margin: 0px; }

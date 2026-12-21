@@ -1,0 +1,23 @@
+
+
+.css-15ojgwm { font: var(--podium-cds-typography-body1-strong); text-decoration: none; box-sizing: border-box; -webkit-box-pack: center; justify-content: center; -webkit-box-align: center; align-items: center; position: relative; cursor: pointer; display: block; padding: 0px; color: var(--podium-cds-color-text-primary); background: none; text-align: start; border: 0px; }
+
+.css-15ojgwm .btn-icon-wrapper { width: var(--podium-cds-size-icon-m); height: var(--podium-cds-size-icon-m); margin-inline-end: var(--podium-cds-size-spacing-xs); margin-inline-start: 0px; }
+
+.css-15ojgwm .btn-icon-wrapper svg { width: var(--podium-cds-size-icon-m); }
+
+.css-15ojgwm .btn-icon-wrapper { display: inline-flex; width: var(--podium-cds-size-icon-m); height: var(--podium-cds-size-icon-m); margin-inline-end: var(--podium-cds-size-spacing-xs); margin-inline-start: 0px; }
+
+.css-15ojgwm .btn-icon-wrapper svg { width: var(--podium-cds-size-icon-m); content: ""; position: absolute; transform: translateY(5px); }
+
+.css-15ojgwm:active:not(:disabled) { color: var(--podium-cds-color-text-secondary); }
+
+.css-15ojgwm:focus:not(:disabled) { color: var(--podium-cds-color-text-primary); }
+
+@media (hover: hover) {
+  .css-15ojgwm:hover:not(:disabled) { color: var(--podium-cds-color-text-hover); }
+}
+
+.css-15ojgwm:disabled { color: var(--podium-cds-color-text-disabled); cursor: default; }
+
+.css-15ojgwm.inline-flx-btn { display: inline-flex; }

@@ -1,0 +1,8 @@
+
+
+.css-t441jn { font: var(--podium-cds-typography-body2-strong); color: var(--podium-cds-color-text-secondary); }
+
+@media (-ms-high-contrast:none), (-ms-high-contrast:active) {
+  .css-t441jn { text-align: left; }
+  [dir="rtl"] .css-t441jn { text-align: right; }
+}

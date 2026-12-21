@@ -1,0 +1,7 @@
+
+
+.css-woor3f { grid-column: span 1; }
+
+@media (min-width: 960px) {
+  .css-woor3f { grid-column: span 7; }
+}

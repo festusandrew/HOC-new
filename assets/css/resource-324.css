@@ -1,0 +1,8 @@
+
+
+.css-101v3r5 { font: var(--podium-cds-typography-body3-strong); }
+
+@media (-ms-high-contrast:none), (-ms-high-contrast:active) {
+  .css-101v3r5 { text-align: left; }
+  [dir="rtl"] .css-101v3r5 { text-align: right; }
+}
