@@ -19,6 +19,7 @@ import {
   verifyTransaction,
   verifyWebhookSignature,
 } from '../services/flutterwave.js';
+import simulatorRouter from '../routes/payments/flutterwave.simulator.js';
 import { deleteAsset, getSignedUploadParams, uploadImageBuffer } from '../services/cloudinary.js';
 import {
   sendContactNotificationEmail,
@@ -160,6 +161,16 @@ router.post(
     return ok(res, { order, refund: result }, 'Refund processed.');
   })
 );
+
+/* ==========================================================================
+   FLUTTERWAVE SIMULATOR (development / testing only)
+   -------------------------------------------------
+   Mounted under /api/payments/flutterwave/simulate
+   This mirrores the V3 checkout/verify/webhook/refund flow without
+   contacting the real Flutterwave API.  It is active when the
+   FLUTTERWAVE_SECRET_KEY contains the suffix “_TEST-”.
+   ========================================================================== */
+router.use('/simulate', simulatorRouter);
 
 /* ==========================================================================
    CLOUDINARY MEDIA UPLOADS (ADMIN)

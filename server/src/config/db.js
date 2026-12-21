@@ -1,11 +1,14 @@
 import mongoose from 'mongoose';
+import pino from 'pino';
 import { env } from './env.js';
+
+const logger = pino({ level: env.nodeEnv === 'production' ? 'info' : 'debug' });
 
 let isConnected = false;
 
 export async function connectDB() {
   if (!env.mongoUri) {
-    console.warn('[DB] MONGODB_URI is not set. API will report database disconnected in /api/health.');
+    logger.warn('[DB] MONGODB_URI is not set. API will report database disconnected in /api/health.');
     return false;
   }
   if (isConnected) return true;
@@ -17,14 +20,14 @@ export async function connectDB() {
       maxPoolSize: 20,
     });
     isConnected = true;
-    console.log(`[DB] Connected to MongoDB: ${mongoose.connection.name}`);
+    logger.info(`[DB] Connected to MongoDB: ${mongoose.connection.name}`);
     mongoose.connection.on('disconnected', () => {
       isConnected = false;
-      console.warn('[DB] MongoDB disconnected.');
+      logger.warn('[DB] MongoDB disconnected.');
     });
     return true;
   } catch (err) {
-    console.error('[DB] Connection failed:', err.message);
+    logger.error('[DB] Connection failed:', err.message);
     return false;
   }
 }

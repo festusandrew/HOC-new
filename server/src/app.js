@@ -5,6 +5,8 @@ import hpp from 'hpp';
 import morgan from 'morgan';
 import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
+import pino from 'pino';
+import pinoHttp from 'pino-http';
 import { env } from './config/env.js';
 import { dbReady } from './config/db.js';
 import { mongoSanitize } from './middleware/auth.js';
@@ -21,6 +23,17 @@ export function createApp() {
   // Behind Cloudflare / Render / Railway proxies
   if (env.cloudflare.trustProxy) {
     app.set('trust proxy', 1);
+  }
+
+  // Redirect HTTP to HTTPS in production (when behind a load balancer that terminates TLS)
+  if (env.isProd) {
+    app.use((req, res, next) => {
+      const forwardedProto = req.header('x-forwarded-proto');
+      if (forwardedProto !== 'https') {
+        return res.redirect(301, `https://${req.header('host')}${req.url}`);
+      }
+      next();
+    });
   }
 
   // Security headers
@@ -64,6 +77,12 @@ export function createApp() {
   app.use(hpp());
   app.use(mongoSanitize);
   app.use(morgan(env.isProd ? 'combined' : 'dev'));
+
+  // Structured request logging with pino
+  const logger = pino({
+    level: env.nodeEnv === 'production' ? 'info' : 'debug',
+  });
+  app.use(pinoHttp({ logger }));
 
   app.use('/api', apiLimiter);
   app.use('/api/auth', authLimiter);

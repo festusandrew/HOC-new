@@ -18,6 +18,26 @@ npm run dev            # Runs API on http://localhost:5000
 npm test               # Runs backend configuration tests
 ```
 
+## Running with PM2
+
+```bash
+# Install PM2 globally (or locally via npx)
+npm i -g pm2
+
+# Start the API in production mode
+pm2 start npm --name "house-of-colors-api" -- run start
+
+# Optional: save the process list and auto-start on system boot
+pm2 save
+pm2 startup
+
+# View logs
+pm2 logs
+
+# Stop and delete the process
+pm2 delete house-of-colors-api
+```
+
 Health check: `GET http://localhost:5000/api/health`
 
 The seed catalog is intentionally retained for development and is marked as sample data. Production order creation rejects sample products; update product records with real descriptions, prices, imagery, inventory, and `isDemoData: false` before accepting live orders.
